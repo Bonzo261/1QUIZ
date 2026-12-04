@@ -97,7 +97,7 @@ function StartGame({ user, games }) {
           return (
             <button key={q.id} className={`quiz-pick-item ${sel === q.id ? 'on' : ''}`} onClick={() => setSel(q.id)}>
               <span className="swatch" style={{ background: `linear-gradient(135deg, ${t.primary}, ${t.accent})` }} />
-              <span><strong>{q.title}</strong><small>{q.roundCount} rondes · {q.questionCount} vragen{user?.role === 'admin' && !q.mine ? ` · van ${q.ownerName}` : ''}</small></span>
+              <span><strong>{q.title}</strong><small>{q.roundCount} rondes · {q.questionCount} vragen{q.sharedRole ? ` · gedeeld door ${q.ownerName}` : user?.role === 'admin' && !q.mine ? ` · van ${q.ownerName}` : ''}</small></span>
             </button>
           );
         })}

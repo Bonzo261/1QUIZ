@@ -61,6 +61,7 @@ export function listQuizzes() {
       questionCount: q.rounds.reduce((n, r) => n + r.questions.length, 0),
       updatedAt: q.updatedAt,
       ownerId: q.ownerId || null,
+      shares: Array.isArray(q.shares) ? q.shares : [],
     }))
     .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 }
