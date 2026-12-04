@@ -6,7 +6,16 @@ export const FONTS = {
   orbitron: { label: 'Orbitron (sci-fi)', css: "'Orbitron', system-ui, sans-serif" },
   bebas: { label: 'Bebas Neue (affiche)', css: "'Bebas Neue', Impact, sans-serif" },
   pixel: { label: 'Press Start 2P (retro)', css: "'Press Start 2P', monospace" },
+  teko: { label: 'Teko (militair, strak)', css: "'Teko', 'Barlow Semi Condensed', sans-serif" },
+  stencil: { label: 'Black Ops One (stencil)', css: "'Black Ops One', Impact, sans-serif" },
+  cinzel: { label: 'Cinzel (klassiek)', css: "'Cinzel', Georgia, serif" },
+  bungee: { label: 'Bungee (stoer)', css: "'Bungee', Impact, sans-serif" },
   system: { label: 'Systeemlettertype', css: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif' },
+};
+
+export const PATTERNS = {
+  none: 'Geen', grid: 'Raster', dots: 'Stippen', scanlines: 'Scanlines', hex: 'Zeshoeken (HUD)', camo: 'Camouflage',
+  sunset: 'Neon zonsondergang', parchment: 'Perkament', triangles: 'Driehoeken', blocks: 'Blokken', stripes: 'Schuine strepen', checker: 'Finishvlag',
 };
 
 export const PRESETS = {
@@ -41,6 +50,47 @@ export const PRESETS = {
   synth: {
     label: 'Synthwave', bg: '#140726', surface: '#22103d', text: '#fbeaff',
     primary: '#ff4fd8', accent: '#ffb547', headingFont: 'orbitron', bodyFont: 'grotesk', pattern: 'grid',
+  },
+  // Game-thema's: kleuren en sfeer in de stijl van bekende games (geen officiële logo's of lettertypes)
+  slagveld: {
+    label: 'Slagveld', hint: 'Battlefield-stijl', group: 'games', bg: '#0b0f14', surface: '#151b23', text: '#e9edf2',
+    primary: '#ff6a13', accent: '#3fa9f5', headingFont: 'teko', bodyFont: 'inter', pattern: 'hex',
+  },
+  vicecity: {
+    label: 'Neon kust', hint: 'GTA-stijl', group: 'games', bg: '#1a0b2e', surface: '#2a1245', text: '#fff3f8',
+    primary: '#ff4fa3', accent: '#36e0d0', headingFont: 'bungee', bodyFont: 'grotesk', pattern: 'sunset',
+  },
+  specops: {
+    label: 'Special ops', hint: 'Call of Duty-stijl', group: 'games', bg: '#0c0e0b', surface: '#191c16', text: '#eef0e6',
+    primary: '#a3d63c', accent: '#d9b44a', headingFont: 'stencil', bodyFont: 'inter', pattern: 'camo',
+  },
+  broederschap: {
+    label: 'Broederschap', hint: 'Assassin\'s Creed-stijl', group: 'games', bg: '#121110', surface: '#1f1d1a', text: '#f2ede4',
+    primary: '#c8102e', accent: '#d9c7a3', headingFont: 'cinzel', bodyFont: 'inter', pattern: 'parchment',
+  },
+  legende: {
+    label: 'Heldenlegende', hint: 'Zelda-stijl', group: 'games', bg: '#0d1f18', surface: '#173127', text: '#f5f0d8',
+    primary: '#e0b93f', accent: '#4fb286', headingFont: 'cinzel', bodyFont: 'inter', pattern: 'triangles',
+  },
+  blokken: {
+    label: 'Blokkenwereld', hint: 'Minecraft-stijl', group: 'games', bg: '#18240f', surface: '#26361a', text: '#f2f7ea',
+    primary: '#6cbf3f', accent: '#a0703c', headingFont: 'pixel', bodyFont: 'grotesk', pattern: 'blocks',
+  },
+  spartaan: {
+    label: 'Ruimtesoldaat', hint: 'Halo-stijl', group: 'games', bg: '#09141a', surface: '#12232c', text: '#e6f3f5',
+    primary: '#f2b134', accent: '#7fc241', headingFont: 'orbitron', bodyFont: 'inter', pattern: 'hex',
+  },
+  royale: {
+    label: 'Battle royale', hint: 'Fortnite-stijl', group: 'games', bg: '#130e40', surface: '#211a66', text: '#ffffff',
+    primary: '#ffd43b', accent: '#2fb5f5', headingFont: 'bungee', bodyFont: 'grotesk', pattern: 'stripes',
+  },
+  bomsite: {
+    label: 'Bomsite', hint: 'Counter-Strike-stijl', group: 'games', bg: '#14161a', surface: '#1f232a', text: '#eceae4',
+    primary: '#f0a830', accent: '#5b8bd0', headingFont: 'teko', bodyFont: 'inter', pattern: 'stripes',
+  },
+  rally: {
+    label: 'Racecircuit', hint: 'racegames', group: 'games', bg: '#0e0e10', surface: '#1b1b20', text: '#f5f5f5',
+    primary: '#e10600', accent: '#f5f5f5', headingFont: 'teko', bodyFont: 'inter', pattern: 'checker',
   },
 };
 
@@ -82,10 +132,10 @@ export function themeVars(theme) {
     '--accent-soft': `rgba(${hexToRgb(t.accent).join(',')}, .16)`,
     '--font-heading': (FONTS[t.headingFont] || FONTS.inter).css,
     '--font-body': (FONTS[t.bodyFont] || FONTS.inter).css,
-    '--heading-scale': t.headingFont === 'pixel' ? '0.62' : t.headingFont === 'bebas' ? '1.18' : t.headingFont === 'barlow' ? '1.08' : '1',
-    '--heading-tracking': t.headingFont === 'bebas' ? '0.02em' : t.headingFont === 'orbitron' ? '0.03em' : '-0.01em',
+    '--heading-scale': { pixel: '0.62', bebas: '1.18', barlow: '1.08', teko: '1.3', bungee: '0.82', cinzel: '0.95', stencil: '0.95' }[t.headingFont] || '1',
+    '--heading-tracking': { bebas: '0.02em', orbitron: '0.03em', teko: '0.03em', cinzel: '0.04em', stencil: '0.02em' }[t.headingFont] || '-0.01em',
     '--logo-text': dark ? '#ffffff' : '#0B3780',
-    '--heading-lh': t.headingFont === 'pixel' ? '1.6' : '1.2',
+    '--heading-lh': t.headingFont === 'pixel' ? '1.6' : t.headingFont === 'teko' ? '1' : '1.2',
     '--bg-image': t.backgroundImage ? `url("${t.backgroundImage}")` : 'none',
     colorScheme: dark ? 'dark' : 'light',
   };

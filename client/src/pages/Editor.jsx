@@ -3,7 +3,7 @@ import { api, uploadFile } from '../api.js';
 import { Logo, Login, useAdminLogin, Icon, Themed, Media, OptionBadge, TYPE_LABELS, parseYouTube } from '../components/common.jsx';
 import { AdminTop, ShareDialog } from './Admin.jsx';
 import { navigate } from '../App.jsx';
-import { PRESETS, FONTS, resolveTheme, OPTION_COLORS, LETTERS } from '../theme.js';
+import { PRESETS, FONTS, PATTERNS, resolveTheme, themeVars, themeClass, OPTION_COLORS, LETTERS } from '../theme.js';
 
 const rid = () => Math.random().toString(16).slice(2, 10);
 
@@ -366,15 +366,21 @@ function ThemeTab({ quiz, update }) {
       <section className="ed-main">
         <div className="card form">
           <h2>Stijl</h2>
-          <div className="preset-grid">
-            {Object.entries(PRESETS).map(([k, p]) => (
-              <button key={k} className={`preset ${quiz.theme.preset === k ? 'on' : ''}`} onClick={() => setPreset(k)}
-                style={{ background: p.bg, color: p.text, fontFamily: FONTS[p.headingFont].css }}>
-                <span className="preset-dots"><i style={{ background: p.primary }} /><i style={{ background: p.accent }} /></span>
-                <span className="preset-name" style={{ fontSize: p.headingFont === 'pixel' ? 10 : 15 }}>{p.label}</span>
-              </button>
-            ))}
-          </div>
+          {[['1CON en algemeen', (p) => p.group !== 'games'], ['Game-thema\'s', (p) => p.group === 'games']].map(([title, fits]) => (
+            <div key={title}>
+              <div className="preset-group">{title}</div>
+              <div className="preset-grid">
+                {Object.entries(PRESETS).filter(([, p]) => fits(p)).map(([k, p]) => (
+                  <button key={k} className={`preset ${themeClass({ preset: k })} ${quiz.theme.preset === k ? 'on' : ''}`} onClick={() => setPreset(k)}
+                    style={{ ...themeVars({ preset: k }), background: p.bg, color: p.text }}>
+                    <span className="preset-dots"><i style={{ background: p.primary }} /><i style={{ background: p.accent }} /></span>
+                    <span className="preset-name" style={{ fontFamily: FONTS[p.headingFont].css, fontSize: p.headingFont === 'pixel' ? 10 : p.headingFont === 'teko' ? 20 : 15 }}>{p.label}</span>
+                    {p.hint && <span className="preset-hint">{p.hint}</span>}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
 
           <h3>Kleuren</h3>
           <div className="color-grid">
@@ -403,7 +409,7 @@ function ThemeTab({ quiz, update }) {
             <div>
               <label className="label">Achtergrondpatroon</label>
               <select className="input" value={t.pattern} onChange={(e) => set('pattern', e.target.value)}>
-                <option value="none">Geen</option><option value="grid">Raster</option><option value="dots">Stippen</option><option value="scanlines">Scanlines</option>
+                {Object.entries(PATTERNS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </select>
             </div>
           </div>

@@ -9,6 +9,10 @@ import '@fontsource/press-start-2p';
 import '@fontsource/barlow-semi-condensed/600.css';
 import '@fontsource/barlow-semi-condensed/700.css';
 import '@fontsource/barlow-semi-condensed/800.css';
+import '@fontsource/teko/latin-600.css';
+import '@fontsource/black-ops-one/latin-400.css';
+import '@fontsource/cinzel/latin-700.css';
+import '@fontsource/bungee/latin-400.css';
 import './styles.css';
 import App from './App.jsx';
 
