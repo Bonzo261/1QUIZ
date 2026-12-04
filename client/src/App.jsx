@@ -4,6 +4,7 @@ import Screen from './pages/Screen.jsx';
 import Host from './pages/Host.jsx';
 import Admin from './pages/Admin.jsx';
 import Editor from './pages/Editor.jsx';
+import { Users, Account } from './pages/Users.jsx';
 
 // Minimale router op basis van het pad
 export function navigate(to) {
@@ -23,6 +24,8 @@ export default function App() {
   if (path.startsWith('/host')) return <Host />;
   const m = path.match(/^\/admin\/quiz\/([\w-]+)/);
   if (m) return <Editor id={m[1]} />;
+  if (path.startsWith('/admin/users')) return <Users />;
+  if (path.startsWith('/admin/account')) return <Account />;
   if (path.startsWith('/admin')) return <Admin />;
   return <Player />;
 }

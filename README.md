@@ -15,6 +15,15 @@ Pubquiz-software voor de 1CON LAN-party. Eén computer draait de quiz, de beamer
 
 **Spelregels per quiz**: individueel of in teams, joker (één ronde dubbele punten), snelheidsbonus, afbeeldingen wel of niet op telefoons.
 
+## Gebruikers
+
+Er zijn twee rollen:
+
+- **Beheerder**: ziet, bewerkt en host alle quizzen, kan quizzen aan een andere quizmaster toewijzen en beheert de gebruikers (`/admin/users`).
+- **Quizmaster**: ziet, bewerkt en host alleen de eigen quizzen.
+
+Bij de eerste start wordt de beheerder `admin` aangemaakt met het wachtwoord uit `QUIZ_PASSWORD` (standaard `quizmaster`). Wijzig dat wachtwoord daarna via je naam rechtsboven. Quizzen van vóór de gebruikersaccounts worden automatisch van de beheerder. Er kan één quiz tegelijk live lopen; een quizmaster die wil starten terwijl een ander bezig is, ziet wie er host.
+
 ## Starten met Docker (aanbevolen, cloud-VM of eigen laptop)
 
 De image staat op Docker Hub als [`bonzo261/1quiz`](https://hub.docker.com/r/bonzo261/1quiz) (voor gewone pc's en voor ARM, zoals een Raspberry Pi of Apple Silicon).
@@ -45,7 +54,7 @@ Optionele instellingen (omgevingsvariabelen):
 
 | Variabele | Betekenis | Standaard |
 |---|---|---|
-| `QUIZ_PASSWORD` | Wachtwoord voor beheer en quizmaster | `quizmaster` |
+| `QUIZ_PASSWORD` | Wachtwoord van de eerste beheerder (`admin`), alleen gebruikt bij de eerste start | `quizmaster` |
 | `PUBLIC_URL` | Vast adres voor de QR-code, bijv. `http://quiz.example.nl` | adres waarmee het beamerscherm geopend is |
 | `PORT` | Poort | `3000` |
 
@@ -64,7 +73,7 @@ De server toont bij het opstarten de adressen waarop spelers kunnen meedoen.
 
 ## Zo verloopt een quizavond
 
-1. Ga naar `/admin`, log in en maak of bewerk een quiz.
+1. Ga naar `/admin`, log in met je account en maak of bewerk een quiz.
 2. Open `/host` op de laptop van de quizmaster en kies **Open de lobby**.
 3. Open `/screen` op de beamer en klik één keer (voor geluid en volledig scherm).
 4. Spelers scannen de QR-code en vullen hun naam in.

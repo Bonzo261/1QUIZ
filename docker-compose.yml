@@ -7,7 +7,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      # Wachtwoord voor beheer en quizmaster
+      # Wachtwoord van de eerste beheerder "admin" (alleen bij de eerste start)
       QUIZ_PASSWORD: ${QUIZ_PASSWORD:-quizmaster}
       # Optioneel: vast adres voor de QR-code, bijv. http://quiz.mijndomein.nl
       PUBLIC_URL: ${PUBLIC_URL:-}

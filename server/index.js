@@ -11,8 +11,9 @@ import QRCode from 'qrcode';
 import AdmZip from 'adm-zip';
 import {
   MEDIA_DIR, newId, loadConfig, defaultQuiz, listQuizzes, getQuiz, saveQuiz,
-  deleteQuiz, mediaRefs, cloneQuiz,
+  deleteQuiz, mediaRefs, cloneQuiz, assignOwnerless, transferQuizzes,
 } from './store.js';
+import * as auth from './auth.js';
 import { GameManager } from './game.js';
 import { seedDemo } from './seed.js';
 
@@ -21,9 +22,13 @@ const DIST = path.join(__dirname, '..', 'dist');
 const PORT = Number(process.env.PORT || 3000);
 const config = loadConfig();
 
+const created = auth.ensureAdmin(config.password);
+if (created) console.log(`  Beheerder aangemaakt: gebruikersnaam "admin", wachtwoord ${process.env.QUIZ_PASSWORD ? 'uit QUIZ_PASSWORD' : '"' + config.password + '"'}`);
 seedDemo();
+assignOwnerless(auth.firstAdmin().id);
 
 const app = express();
+app.set('trust proxy', true); // achter een reverse proxy (bijv. Plesk/Apache)
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 1e6 });
 const game = new GameManager(io);
@@ -31,12 +36,59 @@ const game = new GameManager(io);
 app.use(express.json({ limit: '5mb' }));
 
 // ---------- authenticatie (quizmaster/beheer) ----------
-const isAdmin = (req) => req.get('x-quiz-key') === config.password;
-const requireAdmin = (req, res, next) => (isAdmin(req) ? next() : res.status(401).json({ error: 'Onjuist wachtwoord' }));
+const tokenOf = (req) => req.get('x-quiz-key') || req.query.key || '';
+const requireAuth = (req, res, next) => {
+  req.user = auth.userFromToken(tokenOf(req));
+  return req.user ? next() : res.status(401).json({ error: 'Niet ingelogd' });
+};
+const requireAdmin = (req, res, next) => requireAuth(req, res, () =>
+  req.user.role === 'admin' ? next() : res.status(403).json({ error: 'Alleen voor beheerders' }));
+const isAdmin = (user) => user?.role === 'admin';
+const canAccess = (user, quiz) => !!quiz && (isAdmin(user) || quiz.ownerId === user.id);
 
+// Eenvoudige rem op wachtwoord raden
+const attempts = new Map();
 app.post('/api/login', (req, res) => {
-  if (req.body?.password === config.password) return res.json({ ok: true });
-  res.status(401).json({ error: 'Onjuist wachtwoord' });
+  const ip = req.ip;
+  const a = attempts.get(ip) || { n: 0, t: Date.now() };
+  if (Date.now() - a.t > 10 * 60e3) { a.n = 0; a.t = Date.now(); }
+  if (a.n >= 20) return res.status(429).json({ error: 'Te veel pogingen. Probeer het over een paar minuten opnieuw.' });
+  const user = auth.verifyLogin(req.body?.username, req.body?.password);
+  if (!user) { a.n++; attempts.set(ip, a); return res.status(401).json({ error: 'Onjuiste gebruikersnaam of wachtwoord' }); }
+  attempts.delete(ip);
+  res.json({ token: auth.createSession(user.id), user: auth.publicUser(user) });
+});
+app.post('/api/logout', (req, res) => { auth.endSession(tokenOf(req)); res.json({ ok: true }); });
+app.get('/api/me', requireAuth, (req, res) => res.json(auth.publicUser(req.user)));
+app.put('/api/me/password', requireAuth, (req, res) => {
+  if (!auth.checkPassword(req.user, req.body?.current)) return res.status(400).json({ error: 'Huidig wachtwoord klopt niet' });
+  try { auth.updateUser(req.user.id, { password: req.body?.password, keepToken: tokenOf(req) }); res.json({ ok: true }); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+});
+
+// ---------- gebruikersbeheer (beheerder) ----------
+app.get('/api/users', requireAdmin, (req, res) => {
+  const counts = {};
+  for (const q of listQuizzes()) counts[q.ownerId] = (counts[q.ownerId] || 0) + 1;
+  res.json(auth.listUsers().map((u) => ({ ...u, quizCount: counts[u.id] || 0 })));
+});
+app.post('/api/users', requireAdmin, (req, res) => {
+  try { res.json(auth.createUser(req.body || {})); } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.put('/api/users/:id', requireAdmin, (req, res) => {
+  try {
+    const { username, name, role, password } = req.body || {};
+    if (req.params.id === req.user.id && role && role !== 'admin') throw new Error('Je kunt jezelf geen beheerder-rol afnemen.');
+    res.json(auth.updateUser(req.params.id, { username, name, role, password, keepToken: tokenOf(req) }));
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.delete('/api/users/:id', requireAdmin, (req, res) => {
+  try {
+    if (req.params.id === req.user.id) throw new Error('Je kunt jezelf niet verwijderen.');
+    transferQuizzes(req.params.id, req.user.id);
+    auth.deleteUser(req.params.id);
+    res.json({ ok: true });
+  } catch (e) { res.status(400).json({ error: e.message }); }
 });
 
 // ---------- publieke info ----------
@@ -62,37 +114,47 @@ app.get('/api/qr', async (req, res) => {
 });
 
 // ---------- quizzen ----------
-app.get('/api/quizzes', requireAdmin, (req, res) => res.json(listQuizzes()));
-
-app.post('/api/quizzes', requireAdmin, (req, res) => {
-  res.json(saveQuiz(defaultQuiz(req.body?.title || 'Nieuwe quiz')));
+app.get('/api/quizzes', requireAuth, (req, res) => {
+  const names = Object.fromEntries(auth.listUsers().map((u) => [u.id, u.name]));
+  res.json(listQuizzes()
+    .filter((q) => isAdmin(req.user) || q.ownerId === req.user.id)
+    .map((q) => ({ ...q, ownerName: names[q.ownerId] || 'Onbekend', mine: q.ownerId === req.user.id })));
 });
 
-app.get('/api/quizzes/:id', requireAdmin, (req, res) => {
+app.post('/api/quizzes', requireAuth, (req, res) => {
+  res.json(saveQuiz({ ...defaultQuiz(req.body?.title || 'Nieuwe quiz'), ownerId: req.user.id }));
+});
+
+app.get('/api/quizzes/:id', requireAuth, (req, res) => {
   const q = getQuiz(req.params.id);
-  q ? res.json(q) : res.status(404).json({ error: 'Quiz niet gevonden' });
+  canAccess(req.user, q) ? res.json(q) : res.status(404).json({ error: 'Quiz niet gevonden' });
 });
 
-app.put('/api/quizzes/:id', requireAdmin, (req, res) => {
-  if (!getQuiz(req.params.id)) return res.status(404).json({ error: 'Quiz niet gevonden' });
+app.put('/api/quizzes/:id', requireAuth, (req, res) => {
+  const existing = getQuiz(req.params.id);
+  if (!canAccess(req.user, existing)) return res.status(404).json({ error: 'Quiz niet gevonden' });
   const quiz = { ...req.body, id: req.params.id };
+  // Alleen een beheerder mag de eigenaar wijzigen
+  quiz.ownerId = isAdmin(req.user) && req.body?.ownerId && auth.getUser(req.body.ownerId) ? req.body.ownerId : existing.ownerId;
   if (!Array.isArray(quiz.rounds)) return res.status(400).json({ error: 'Ongeldige quiz' });
   res.json(saveQuiz(quiz));
 });
 
-app.delete('/api/quizzes/:id', requireAdmin, (req, res) => { deleteQuiz(req.params.id); res.json({ ok: true }); });
+app.delete('/api/quizzes/:id', requireAuth, (req, res) => {
+  if (!canAccess(req.user, getQuiz(req.params.id))) return res.status(404).json({ error: 'Quiz niet gevonden' });
+  deleteQuiz(req.params.id); res.json({ ok: true });
+});
 
-app.post('/api/quizzes/:id/duplicate', requireAdmin, (req, res) => {
+app.post('/api/quizzes/:id/duplicate', requireAuth, (req, res) => {
   const q = getQuiz(req.params.id);
-  if (!q) return res.status(404).json({ error: 'Quiz niet gevonden' });
-  res.json(saveQuiz(cloneQuiz(q)));
+  if (!canAccess(req.user, q)) return res.status(404).json({ error: 'Quiz niet gevonden' });
+  res.json(saveQuiz({ ...cloneQuiz(q), ownerId: req.user.id }));
 });
 
 // Export als zip met alle media
-app.get('/api/quizzes/:id/export', (req, res) => {
-  if (req.query.key !== config.password) return res.status(401).end();
+app.get('/api/quizzes/:id/export', requireAuth, (req, res) => {
   const q = getQuiz(req.params.id);
-  if (!q) return res.status(404).end();
+  if (!canAccess(req.user, q)) return res.status(404).end();
   const zip = new AdmZip();
   zip.addFile('quiz.json', Buffer.from(JSON.stringify(q, null, 2)));
   for (const f of mediaRefs(q)) {
@@ -116,7 +178,7 @@ const upload = multer({
   fileFilter: (req, file, cb) => cb(null, /^(image|audio|video)\//.test(file.mimetype || '')),
 });
 
-app.post('/api/import', requireAdmin, multer({ storage: multer.memoryStorage(), limits: { fileSize: 1024 * 1024 * 1024 } }).single('file'), (req, res) => {
+app.post('/api/import', requireAuth, multer({ storage: multer.memoryStorage(), limits: { fileSize: 1024 * 1024 * 1024 } }).single('file'), (req, res) => {
   try {
     const buf = req.file?.buffer;
     if (!buf) return res.status(400).json({ error: 'Geen bestand' });
@@ -134,14 +196,14 @@ app.post('/api/import', requireAdmin, multer({ storage: multer.memoryStorage(), 
       }
     }
     if (!Array.isArray(quiz.rounds)) return res.status(400).json({ error: 'Ongeldig quizbestand' });
-    res.json(saveQuiz(cloneQuiz(quiz, quiz.title)));
+    res.json(saveQuiz({ ...cloneQuiz(quiz, quiz.title), ownerId: req.user.id }));
   } catch (e) {
     res.status(400).json({ error: 'Kon het bestand niet lezen: ' + e.message });
   }
 });
 
 // ---------- media ----------
-app.post('/api/media', requireAdmin, upload.single('file'), (req, res) => {
+app.post('/api/media', requireAuth, upload.single('file'), (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Geen bestand' });
   const mt = req.file.mimetype || '';
   const type = mt.startsWith('image/') ? 'image' : mt.startsWith('audio/') ? 'audio' : mt.startsWith('video/') ? 'video' : 'file';
@@ -193,22 +255,25 @@ io.on('connection', (socket) => {
     if (socket.data.pid) game.kick(socket.data.pid);
   });
 
-  socket.on('host:hello', ({ password } = {}, ack) => {
-    if (password !== config.password) return ack?.({ error: 'Onjuist wachtwoord' });
+  socket.on('host:hello', ({ token } = {}, ack) => {
+    const user = auth.userFromToken(token);
+    if (!user) return ack?.({ error: 'Niet ingelogd' });
     socket.data.role = 'host';
-    socket.join('host');
-    ack?.({ ok: true });
-    socket.emit('state', game.hostView());
+    socket.data.uid = user.id;
+    ack?.({ ok: true, user: auth.publicUser(user) });
+    socket.emit('state', game.hostViewFor(user));
   });
 
   socket.on('host:cmd', (cmd = {}, ack) => {
-    if (socket.data.role !== 'host') return ack?.({ error: 'Niet ingelogd' });
+    const user = socket.data.role === 'host' && auth.getUser(socket.data.uid);
+    if (!user) return ack?.({ error: 'Niet ingelogd' });
+    if (!game.canControl(user)) return ack?.({ error: 'Er loopt al een quiz van een andere quizmaster.' });
     try {
       switch (cmd.action) {
         case 'create': {
           const quiz = getQuiz(cmd.quizId);
-          if (!quiz) return ack?.({ error: 'Quiz niet gevonden' });
-          game.create(quiz, cmd.mode || quiz.settings?.defaultMode);
+          if (!canAccess(user, quiz)) return ack?.({ error: 'Quiz niet gevonden' });
+          game.create(quiz, cmd.mode || quiz.settings?.defaultMode, user);
           break;
         }
         case 'end': game.end(); break;
@@ -254,5 +319,5 @@ server.listen(PORT, () => {
   console.log(`\n  Beheer:      /admin`);
   console.log(`  Quizmaster:  /host`);
   console.log(`  Beamer:      /screen`);
-  console.log(`  Wachtwoord:  ${process.env.QUIZ_PASSWORD ? '(uit QUIZ_PASSWORD)' : config.password}\n`);
+  console.log(`  Inloggen:    gebruikers beheren via /admin (eerste beheerder: "admin")\n`);
 });

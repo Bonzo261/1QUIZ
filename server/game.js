@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { DATA_DIR, newId } from './store.js';
+import { getUser } from './auth.js';
 import { questionResults, standings, parseNumber } from './scoring.js';
 
 const GAME_FILE = path.join(DATA_DIR, 'game.json');
@@ -42,7 +43,7 @@ export class GameManager {
   totalQuestions() { return this.game.quiz.rounds.reduce((n, r) => n + r.questions.length, 0); }
 
   // ---------- lifecycle ----------
-  create(quiz, mode) {
+  create(quiz, mode, user) {
     clearTimeout(this.timer);
     this.game = {
       id: newId(4),
@@ -52,6 +53,7 @@ export class GameManager {
       openedAt: null, endsAt: null,
       players: {}, answers: {}, timings: {}, revealed: {},
       startedAt: Date.now(),
+      ownerId: user?.id || null,
     };
     this.update();
   }
@@ -358,14 +360,38 @@ export class GameManager {
     return v;
   }
 
+  // Mag deze gebruiker het lopende spel besturen?
+  canControl(user) {
+    return !!user && (!this.game || user.role === 'admin' || this.game.ownerId === user.id);
+  }
+
+  hostViewFor(user) {
+    if (!this.game || this.canControl(user)) {
+      const v = this.hostView();
+      if (this.game) v.ownerName = getUser(this.game.ownerId)?.name || null;
+      return v;
+    }
+    return {
+      active: true, blocked: true, serverNow: Date.now(),
+      quiz: { title: this.game.quiz.title, theme: this.game.quiz.theme },
+      ownerName: getUser(this.game.ownerId)?.name || 'een andere quizmaster',
+    };
+  }
+
   // Alles naar alle clients sturen
   update() {
     this.persist();
     const io = this.io;
-    io.to('host').emit('state', this.hostView());
+    let hv = null;
     io.to('screen').emit('state', this.screenView());
     for (const s of io.sockets.sockets.values()) {
       if (s.data.role === 'player') s.emit('state', this.playerView(s.data.pid));
+      else if (s.data.role === 'host') {
+        const u = getUser(s.data.uid);
+        if (!u) continue;
+        if (this.canControl(u)) { hv ||= this.hostViewFor(u); s.emit('state', hv); }
+        else s.emit('state', this.hostViewFor(u));
+      }
     }
   }
 }

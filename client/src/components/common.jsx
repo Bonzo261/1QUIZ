@@ -132,24 +132,35 @@ export function Standings({ list = [], highlight, limit = 50, showRound = false 
 
 export const fmt = (n) => (Math.round((n || 0) * 10) / 10).toLocaleString('nl-NL');
 
-// Wachtwoordscherm voor beheer en quizmaster
+// Inloggen voor beheer en quizmaster
+let cachedUser = null;
 export function useAdminLogin() {
-  const [ok, setOk] = useState(null);
+  const [user, setUser] = useState(cachedUser ?? null);
+  const [ok, setOk] = useState(cachedUser ? true : null);
   useEffect(() => {
+    if (cachedUser) return;
     if (!getKey()) return setOk(false);
-    api('/api/login', { method: 'POST', body: { password: getKey() } }).then(() => setOk(true), () => setOk(false));
+    api('/api/me').then((u) => { cachedUser = u; setUser(u); setOk(true); }, () => { setKey(''); setOk(false); });
   }, []);
-  return [ok, setOk];
+  const onLogin = (u) => { cachedUser = u; setUser(u); setOk(true); };
+  return [ok, onLogin, user];
+}
+
+export async function logout() {
+  try { await api('/api/logout', { method: 'POST' }); } catch {}
+  setKey(''); cachedUser = null; location.href = '/admin';
 }
 
 export function Login({ onOk, title = 'Quizmaster' }) {
+  const [username, setUsername] = useState('');
   const [pw, setPw] = useState('');
   const [err, setErr] = useState('');
   const submit = async (e) => {
     e.preventDefault();
+    setErr('');
     try {
-      await api('/api/login', { method: 'POST', body: { password: pw } });
-      setKey(pw); onOk();
+      const r = await api('/api/login', { method: 'POST', body: { username, password: pw } });
+      setKey(r.token); onOk(r.user);
     } catch (e2) { setErr(e2.message); }
   };
   return (
@@ -157,11 +168,12 @@ export function Login({ onOk, title = 'Quizmaster' }) {
       <form className="card login-card" onSubmit={submit}>
         <Logo size="lg" />
         <h1>{title}</h1>
-        <p className="muted">Log in met het quizmaster-wachtwoord.</p>
-        <input className="input" type="password" autoFocus placeholder="Wachtwoord" value={pw} onChange={(e) => setPw(e.target.value)} />
+        <p className="muted">Log in met je quizmaster-account.</p>
+        <input className="input" autoFocus autoComplete="username" placeholder="Gebruikersnaam" value={username} onChange={(e) => setUsername(e.target.value)} />
+        <input className="input" type="password" autoComplete="current-password" placeholder="Wachtwoord" value={pw} onChange={(e) => setPw(e.target.value)} />
         {err && <div className="error">{err}</div>}
-        <button className="btn btn-primary btn-block">Inloggen</button>
-        <p className="hint">Standaard: <code>quizmaster</code>. Wijzig via de omgevingsvariabele <code>QUIZ_PASSWORD</code>.</p>
+        <button className="btn btn-primary btn-block" disabled={!username || !pw}>Inloggen</button>
+        <p className="hint">Eerste keer? Log in als <code>admin</code> met het wachtwoord uit <code>QUIZ_PASSWORD</code> (standaard <code>quizmaster</code>).</p>
       </form>
     </div>
   );

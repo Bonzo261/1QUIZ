@@ -7,10 +7,10 @@ import { resolveTheme } from '../theme.js';
 const cmd = (action, extra = {}) => emit('host:cmd', { action, ...extra });
 
 export default function Host() {
-  const [ok, setOk] = useAdminLogin();
+  const [ok, onLogin, user] = useAdminLogin();
   if (ok === null) return null;
-  if (!ok) return <Login onOk={() => setOk(true)} title="Quizmaster" />;
-  return <HostPanel />;
+  if (!ok) return <Login onOk={onLogin} title="Quizmaster" />;
+  return <HostPanel user={user} />;
 }
 
 const NEXT_LABEL = {
@@ -21,8 +21,8 @@ const NEXT_LABEL = {
   final: null,
 };
 
-function HostPanel() {
-  const { state, connected, now } = useGameState((s) => s.emit('host:hello', { password: getKey() }));
+function HostPanel({ user }) {
+  const { state, connected, now } = useGameState((s) => s.emit('host:hello', { token: getKey() }));
 
   useEffect(() => {
     const onKey = (e) => {
@@ -45,12 +45,17 @@ function HostPanel() {
         </nav>
         <span className={`conn ${connected ? 'on' : ''}`}>{connected ? 'Verbonden' : 'Offline'}</span>
       </header>
-      {!state.active ? <StartGame /> : <Control state={state} now={now} />}
+      {!state.active ? <StartGame user={user} /> : state.blocked ? (
+        <div className="admin-main narrow">
+          <h1>Er loopt al een quiz</h1>
+          <p className="muted"><b>{state.ownerName}</b> host op dit moment "{state.quiz.title}". Er kan één quiz tegelijk lopen. Zodra die klaar is, kun je hier je eigen quiz starten.</p>
+        </div>
+      ) : <Control state={state} now={now} user={user} />}
     </div>
   );
 }
 
-function StartGame() {
+function StartGame({ user }) {
   const [quizzes, setQuizzes] = useState([]);
   const [sel, setSel] = useState('');
   const [mode, setMode] = useState('solo');
@@ -66,7 +71,7 @@ function StartGame() {
           return (
             <button key={q.id} className={`quiz-pick-item ${sel === q.id ? 'on' : ''}`} onClick={() => setSel(q.id)}>
               <span className="swatch" style={{ background: `linear-gradient(135deg, ${t.primary}, ${t.accent})` }} />
-              <span><strong>{q.title}</strong><small>{q.roundCount} rondes · {q.questionCount} vragen</small></span>
+              <span><strong>{q.title}</strong><small>{q.roundCount} rondes · {q.questionCount} vragen{user?.role === 'admin' && !q.mine ? ` · van ${q.ownerName}` : ''}</small></span>
             </button>
           );
         })}
@@ -81,7 +86,7 @@ function StartGame() {
   );
 }
 
-function Control({ state, now }) {
+function Control({ state, now, user }) {
   const { phase } = state;
   const q = state.question;
   const isLastQ = state.round && state.q >= state.round.questionCount - 1;
@@ -98,7 +103,7 @@ function Control({ state, now }) {
       <aside className="host-outline card">
         <div className="outline-head">
           <strong>{state.quiz.title}</strong>
-          <small className="muted">{state.mode === 'team' ? 'Teams' : 'Individueel'}</small>
+          <small className="muted">{state.mode === 'team' ? 'Teams' : 'Individueel'}{state.ownerName && user && state.ownerName !== user.name ? ` · gestart door ${state.ownerName}` : ''}</small>
         </div>
         <button className={`ol-item ${phase === 'lobby' ? 'on' : ''}`} onClick={() => cmd('goto', { phase: 'lobby' })}>Lobby</button>
         {state.outline.map((r, ri) => (
