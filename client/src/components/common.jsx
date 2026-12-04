@@ -202,10 +202,7 @@ export function Logo({ size = 'md', className = '', pulse = false }) {
   return (
     <svg className={`logo logo-${size} ${pulse ? 'pulse' : ''} ${className}`} viewBox="60 370 1022 480" role="img" aria-label="1QUIZ">
       <defs><clipPath id={clip}><rect x="180" y="408" width="288" height="288" /></clipPath></defs>
-      <g fill="#8BBF77">
-        <rect x="150" y="390" width="60" height="313" rx="12" />
-        <path d="M182 418 L92 508" stroke="#8BBF77" strokeWidth="44" strokeLinecap="round" />
-      </g>
+      <path fill="#8BBF77" stroke="#8BBF77" strokeWidth="10" strokeLinejoin="round" d="M155 698 H205 V420 L180 395 L73 502 L98.5 527.5 L155 471 Z" />
       <g fill="none" strokeWidth="58" strokeLinejoin="round" style={navy}>
         <path clipPath={`url(#${clip})`} d="M468 412 L256 552 L468 692" />
         <path d="M439 806 L505 740" strokeLinecap="round" />

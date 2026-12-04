@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="60 370 1022 480" role="img" aria-label="1QUIZ">
 <defs><clipPath id="qclipw"><rect x="180" y="408" width="288" height="288"/></clipPath></defs>
-<g fill="#8BBF77"><rect x="150" y="390" width="60" height="313" rx="12"/><path d="M182 418 L92 508" stroke="#8BBF77" stroke-width="44" stroke-linecap="round"/></g>
+<path fill="#8BBF77" stroke="#8BBF77" stroke-width="10" stroke-linejoin="round" d="M155 698 H205 V420 L180 395 L73 502 L98.5 527.5 L155 471 Z"/>
 <g fill="none" stroke="#FFFFFF" stroke-width="58" stroke-linejoin="round"><path clip-path="url(#qclipw)" d="M468 412 L256 552 L468 692"/><path d="M439 806 L505 740" stroke-linecap="round"/></g>
 <g fill="#FFFFFF"><rect x="410" y="408" width="58" height="398"/><g transform="translate(-12 0)"><path d="M530 408 H588 V585 Q588 648 645 648 Q702 648 702 585 V408 H760 V585 Q760 701 645 701 Q530 701 530 585 Z"/><rect x="792" y="408" width="58" height="288"/><path d="M882 408 H1082 V458 L950 646 H1084 V696 H880 V646 L1012 458 H882 Z"/></g></g>
 </svg>
