@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, forwardRef, useImperativeHandle } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, forwardRef, useImperativeHandle } from 'react';
 import { themeVars, themeClass, LETTERS, OPTION_COLORS } from '../theme.js';
 import { api, setKey, getKey } from '../api.js';
 
@@ -50,7 +50,84 @@ export function Countdown({ openedAt, endsAt, now, variant = 'ring', size = 120 
 }
 
 // Media-weergave. Op de beamer (controllable) volgt hij play/pause-opdrachten van de quizmaster.
-export const Media = forwardRef(function Media({ media, autoPlay = false, controls = true, className = '' }, ref) {
+// ---------- YouTube ----------
+export function parseYouTube(input) {
+  const s = String(input || '').trim();
+  if (/^[\w-]{11}$/.test(s)) return { videoId: s, start: 0 };
+  let u; try { u = new URL(s); } catch { return null; }
+  const host = u.hostname.replace(/^www\.|^m\.|^music\./, '');
+  let id = null;
+  if (host === 'youtu.be') id = u.pathname.slice(1, 12);
+  else if (host.endsWith('youtube.com') || host.endsWith('youtube-nocookie.com')) {
+    id = u.searchParams.get('v') || (u.pathname.match(/\/(?:embed|shorts|live|v)\/([\w-]{11})/) || [])[1];
+  }
+  if (!id || !/^[\w-]{11}$/.test(id)) return null;
+  const t = u.searchParams.get('t') || u.searchParams.get('start') || '';
+  const m = String(t).match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/);
+  const start = m ? (Number(m[1] || 0) * 3600 + Number(m[2] || 0) * 60 + Number(m[3] || 0)) : 0;
+  return { videoId: id, start };
+}
+
+let ytReady;
+function loadYouTubeApi() {
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  if (!ytReady) {
+    ytReady = new Promise((resolve) => {
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => { prev?.(); resolve(window.YT); };
+      const tag = document.createElement('script');
+      tag.src = 'https://www.youtube.com/iframe_api';
+      document.head.appendChild(tag);
+    });
+  }
+  return ytReady;
+}
+
+const YouTubeMedia = forwardRef(function YouTubeMedia({ media, autoPlay, controls, reveal, className }, ref) {
+  const holder = useRef(null);
+  const player = useRef(null);
+  const [failed, setFailed] = useState(false);
+  const start = Number(media.start) || 0;
+  const end = Number(media.end) || 0;
+  const auto = useRef(autoPlay);
+  auto.current = autoPlay;
+  useImperativeHandle(ref, () => ({
+    play: () => player.current?.playVideo?.(),
+    pause: () => player.current?.pauseVideo?.(),
+    restart: () => { player.current?.seekTo?.(start, true); player.current?.playVideo?.(); },
+  }));
+  useEffect(() => {
+    let alive = true;
+    const t = setTimeout(() => alive && !player.current && setFailed(true), 8000);
+    loadYouTubeApi().then((YT) => {
+      if (!alive || !holder.current) return;
+      const el = document.createElement('div');
+      holder.current.appendChild(el);
+      player.current = new YT.Player(el, {
+        host: 'https://www.youtube-nocookie.com',
+        videoId: media.videoId,
+        width: '100%', height: '100%',
+        playerVars: { start, ...(end ? { end } : {}), autoplay: auto.current ? 1 : 0, controls: controls ? 1 : 0, rel: 0, modestbranding: 1, playsinline: 1, iv_load_policy: 3, disablekb: 1 },
+        events: {
+          onReady: (e) => { clearTimeout(t); if (auto.current) e.target.playVideo(); },
+          onError: (e) => setFailed([101, 150].includes(e.data) ? 'embed' : [2, 100].includes(e.data) ? 'gone' : true),
+        },
+      });
+    }).catch(() => setFailed(true));
+    return () => { alive = false; clearTimeout(t); try { player.current?.destroy?.(); } catch {} player.current = null; if (holder.current) holder.current.innerHTML = ''; };
+  }, [media.videoId, start, end, controls]);
+
+  const hidden = media.hideVideo && !(reveal && media.showOnReveal);
+  return (
+    <div className={`media media-youtube ${hidden ? 'yt-hidden' : ''} ${className}`}>
+      <div className="yt-frame" ref={holder} />
+      {hidden && <div className="yt-cover"><AudioViz /><span>Luister goed…</span></div>}
+      {failed && <div className="yt-error">{failed === 'embed' ? 'De eigenaar van deze video staat afspelen buiten YouTube niet toe. Kies een andere video.' : failed === 'gone' ? 'Deze YouTube-video bestaat niet (meer).' : 'YouTube kon niet laden. Is er internet?'}</div>}
+    </div>
+  );
+});
+
+export const Media = forwardRef(function Media({ media, autoPlay = false, controls = true, className = '', reveal = false }, ref) {
   const el = useRef(null);
   const start = Number(media?.start) || 0;
   const end = Number(media?.end) || 0;
@@ -68,6 +145,7 @@ export const Media = forwardRef(function Media({ media, autoPlay = false, contro
     return () => { m.removeEventListener('loadedmetadata', onLoaded); m.removeEventListener('timeupdate', onTime); };
   }, [media?.url, start, end, autoPlay]);
 
+  if (media?.type === 'youtube' && media.videoId) return <YouTubeMedia ref={ref} media={media} autoPlay={autoPlay} controls={controls} reveal={reveal} className={className} />;
   if (!media?.url) return null;
   if (media.type === 'image') return <img className={`media media-image ${className}`} src={media.url} alt="" />;
   if (media.type === 'video') return <video ref={el} className={`media media-video ${className}`} src={media.url} controls={controls} playsInline preload="auto" />;
@@ -126,6 +204,82 @@ export function Standings({ list = [], highlight, limit = 50, showRound = false 
           <span className="st-score">{fmt(p.score)}</span>
         </li>
       ))}
+    </ol>
+  );
+}
+
+// Animaties staan aan tenzij de quiz ze uitzet of het apparaat om minder beweging vraagt
+export const animationsOn = (quiz) => quiz?.settings?.animations !== false
+  && !(typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+// Getal dat soepel optelt van `from` naar `to`
+export function useCountUp(to, { from = 0, run = true, duration = 1200, delay = 0 } = {}) {
+  const [v, setV] = useState(run ? from : to);
+  useEffect(() => {
+    if (!run || from === to) { setV(to); return; }
+    setV(from);
+    let raf, t0;
+    const timer = setTimeout(() => {
+      const step = (t) => {
+        t0 ??= t;
+        const k = Math.min(1, (t - t0) / duration);
+        const e = 1 - Math.pow(1 - k, 3);
+        setV(from + (to - from) * e);
+        if (k < 1) raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+    }, delay);
+    return () => { clearTimeout(timer); cancelAnimationFrame(raf); };
+  }, [to, from, run, duration, delay]);
+  return v;
+}
+
+export function CountUp({ value, from = 0, run = true, duration, delay }) {
+  const v = useCountUp(value, { from, run, duration, delay });
+  return <>{fmt(Number.isInteger(value) && Number.isInteger(from) ? Math.round(v) : v)}</>;
+}
+
+// Scorebord dat eerst de oude stand toont en de spelers daarna naar hun nieuwe plek laat schuiven
+export function AnimatedStandings({ list = [], highlight, limit = 50, showRound = false, animate = true, delay = 900 }) {
+  const items = list.slice(0, limit);
+  const hasPrev = animate && items.some((p) => p.prevScore != null && p.prevScore !== p.score);
+  const [stage, setStage] = useState(hasPrev ? 'before' : 'after');
+  const [step, setStep] = useState(0);
+  const ol = useRef(null);
+  useLayoutEffect(() => {
+    const li = ol.current?.children;
+    if (li?.length > 1) setStep(li[1].offsetTop - li[0].offsetTop);
+    else if (li?.length) setStep(li[0].offsetHeight + 6);
+  }, [items.length]);
+  useEffect(() => {
+    if (!hasPrev) return;
+    const t = setTimeout(() => setStage('after'), delay);
+    return () => clearTimeout(t);
+  }, [hasPrev, delay]);
+  // Volgorde vóór de ronde, binnen de getoonde rijen
+  const prevIdx = {};
+  [...items].sort((a, b) => (a.prevPos ?? 0) - (b.prevPos ?? 0)).forEach((p, i) => { prevIdx[p.id] = i; });
+  const before = stage === 'before';
+  const max = Math.max(1, ...items.map((p) => (before ? p.prevScore ?? p.score : p.score)));
+  return (
+    <ol ref={ol} className={`standings anim-standings ${before ? 'is-before' : 'is-after'}`}>
+      {items.map((p, i) => {
+        const off = before && step ? (prevIdx[p.id] - i) * step : 0;
+        const moved = p.prevRank != null ? p.prevRank - p.rank : 0;
+        const rank = before ? p.prevRank ?? p.rank : p.rank;
+        return (
+          <li key={p.id} className={`${p.id === highlight ? 'me' : ''} rank-${rank} ${!before && hasPrev && moved > 0 ? 'moved-up' : ''}`}
+            style={{ translate: `0 ${off}px`, animationDelay: `${i * 60}ms`, zIndex: moved > 0 ? 2 : 1 }}>
+            <span className="st-rank">{rank}</span>
+            <span className="st-name">{p.name}{p.jokerRound != null && <span className="joker-dot" title="Joker ingezet">🃏</span>}
+              {!before && hasPrev && moved !== 0 && <span className={`st-move ${moved > 0 ? 'up' : 'down'}`}>{moved > 0 ? '▲' : '▼'}{Math.abs(moved)}</span>}
+            </span>
+            <span className="st-bar"><i style={{ transform: `scaleX(${(before ? p.prevScore ?? p.score : p.score) / max})` }} /></span>
+            {showRound && <span className="st-round">+{fmt(p.roundScore)}</span>}
+            <span className="st-score">{!hasPrev ? fmt(p.score) : before ? fmt(p.prevScore) : <CountUp value={p.score} from={p.prevScore} duration={1400} />}</span>
+          </li>
+        );
+      })}
     </ol>
   );
 }

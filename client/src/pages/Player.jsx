@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useGameState, emit, getSocket } from '../api.js';
-import { Logo, Themed, Countdown, Media, OptionBadge, correctText, answerText, Standings, fmt, TYPE_LABELS } from '../components/common.jsx';
+import { Logo, Themed, Countdown, Media, OptionBadge, correctText, answerText, Standings, AnimatedStandings, CountUp, animationsOn, fmt, TYPE_LABELS } from '../components/common.jsx';
 import { OPTION_COLORS, LETTERS } from '../theme.js';
 
 const TOKENS_KEY = 'quiz-player-tokens'; // { SPELCODE: token }
@@ -51,7 +51,7 @@ export default function Player() {
   if (!state.active) return <PickGame games={state.games || []} ended={ended} />;
 
   return (
-    <Themed theme={state.quiz.theme} className="player">
+    <Themed theme={state.quiz.theme} className={`player ${animationsOn(state.quiz) ? '' : 'anim-off'}`}>
       {!connected && <div className="offline-banner">Verbinding verbroken, opnieuw verbinden…</div>}
       {!state.me ? <Join state={state} /> : <Play state={state} now={now} />}
     </Themed>
@@ -157,22 +157,33 @@ function QuizHeaderBig({ quiz }) {
 
 function Play({ state, now }) {
   const { me, phase } = state;
+  const anim = animationsOn(state.quiz);
+  const scene = ['question', 'locked'].includes(phase) ? `q-${state.question?.id}` : `${phase}-${state.r}-${state.q}`;
   return (
     <div className="player-play">
       <header className="player-bar">
         <div className="pb-name">{me.name}</div>
-        <div className="pb-score"><span>{fmt(me.score)}</span> pnt{me.rank ? <em>#{me.rank}</em> : null}</div>
+        <div className="pb-score"><span><ScoreTicker value={me.score} run={anim} /></span> pnt{me.rank ? <em>#{me.rank}</em> : null}</div>
       </header>
       <main className="player-main">
-        {phase === 'lobby' && <Lobby state={state} />}
-        {phase === 'roundIntro' && <RoundIntro state={state} />}
-        {['question', 'locked'].includes(phase) && <Question key={state.question?.id} state={state} now={now} />}
-        {phase === 'reveal' && <Reveal state={state} />}
-        {phase === 'roundEnd' && <RoundEnd state={state} />}
-        {phase === 'final' && <Final state={state} />}
+        <div key={scene} className="p-scene">
+          {phase === 'lobby' && <Lobby state={state} />}
+          {phase === 'roundIntro' && <RoundIntro state={state} />}
+          {['question', 'locked'].includes(phase) && <Question key={state.question?.id} state={state} now={now} />}
+          {phase === 'reveal' && <Reveal state={state} />}
+          {phase === 'roundEnd' && <RoundEnd state={state} />}
+          {phase === 'final' && <Final state={state} />}
+        </div>
       </main>
     </div>
   );
+}
+
+// Telt op naar de nieuwe score zodra die verandert
+function ScoreTicker({ value, run }) {
+  const [span, setSpan] = useState({ from: value, to: value });
+  if (value !== span.to) setSpan({ from: span.to, to: value });
+  return <CountUp value={span.to} from={span.from} run={run} duration={900} />;
 }
 
 function JokerButton({ state }) {
@@ -234,7 +245,7 @@ function Question({ state, now }) {
       <h2 className="pq-text">{q.text}</h2>
       {q.media?.type === 'image' && !q.media.hidden && <Media media={q.media} className="pq-media" />}
       {q.media && q.media.type !== 'image' && (
-        <div className="pq-media-note">{q.media.type === 'audio' ? '🎵 Luister naar het grote scherm' : '🎬 Kijk naar het grote scherm'}</div>
+        <div className="pq-media-note">{q.media.type === 'audio' || (q.media.type === 'youtube' && q.media.hideVideo) ? '🎵 Luister naar het grote scherm' : '🎬 Kijk naar het grote scherm'}</div>
       )}
       {q.media?.hidden && <div className="pq-media-note">🖼️ Kijk naar het grote scherm</div>}
 
@@ -308,7 +319,7 @@ function RoundEnd({ state }) {
       <div className="eyebrow">Einde ronde {state.r + 1}</div>
       <div className="big-rank">#{state.me.rank}</div>
       <p className="muted">met {fmt(state.me.score)} punten</p>
-      <div className="card full"><Standings list={state.standings} highlight={state.me.id} /></div>
+      <div className="card full"><AnimatedStandings list={state.standings} highlight={state.me.id} animate={animationsOn(state.quiz)} delay={1200} /></div>
     </div>
   );
 }

@@ -493,13 +493,18 @@ textarea.input { resize: vertical; }
 .sc-standings .standings { margin-top: 1em; font-size: 1.15em; }
 .sc-final { position: relative; padding: 1em 4em 2em; display: flex; flex-direction: column; align-items: center; gap: .3em; overflow: hidden; }
 .podium { display: flex; align-items: flex-end; justify-content: center; gap: 1.2em; margin-top: 1.5em; }
-.podium-col { display: grid; justify-items: center; gap: .3em; width: 14em; animation: rise 1s both cubic-bezier(.2,.8,.2,1); }
+.podium-col { display: grid; justify-items: center; gap: .3em; width: 14em; animation: podiumIn 1.1s var(--d, 0ms) both cubic-bezier(.2,.8,.2,1); }
+.podium-col.place-1 { animation-name: podiumWin; animation-duration: 1.3s; }
+@keyframes podiumIn { from { opacity: 0; transform: translateY(60px); } }
+@keyframes podiumWin { 0% { opacity: 0; transform: translateY(80px) scale(.9); } 60% { opacity: 1; transform: translateY(-12px) scale(1.06); } 100% { transform: none; } }
+.sc-final.party .place-1 .podium-block { animation: winGlow 2.4s ease-in-out infinite; }
+@keyframes winGlow { 50% { box-shadow: 0 0 60px var(--primary); filter: brightness(1.15); } }
 .podium-name { font-size: 1.5em; font-weight: 800; text-align: center; }
 .podium-score { color: var(--muted); font-weight: 700; }
 .podium-block { width: 100%; display: grid; place-items: center; font-size: 3em; border-radius: .25em .25em 0 0; background: linear-gradient(var(--primary), var(--accent)); }
 .place-1 .podium-block { height: 5em; } .place-2 .podium-block { height: 3.6em; opacity: .85; } .place-3 .podium-block { height: 2.6em; opacity: .7; }
 .place-1 .podium-name { font-size: 2em; color: var(--primary); }
-.final-rest { width: min(50em, 100%); margin-top: 1.5em; }
+.final-rest { width: min(50em, 100%); margin-top: 1.5em; animation: rise .8s 4.6s both; }
 .confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .confetti i { position: absolute; top: -20px; width: 10px; height: 16px; border-radius: 2px; animation: fall linear infinite; opacity: .9; }
 @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
@@ -564,3 +569,55 @@ textarea.input { resize: vertical; }
 .running-item code { font-weight: 800; letter-spacing: .12em; color: var(--primary); background: none; }
 .host-code { font-size: 13px; color: var(--muted); margin-top: 2px; }
 .host-code b { font-family: ui-monospace, monospace; letter-spacing: .12em; color: var(--primary); font-size: 15px; }
+
+/* ---------------- YouTube ---------------- */
+.media-youtube { position: relative; aspect-ratio: 16 / 9; width: 100%; background: #000; border-radius: 1em; overflow: hidden; }
+.media-youtube .yt-frame, .media-youtube .yt-frame > * { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.media-youtube.yt-hidden { background: transparent; }
+.media-youtube.yt-hidden .yt-frame { opacity: 0; pointer-events: none; }
+.yt-cover { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: .6em; color: var(--muted); font-weight: 600; }
+.yt-error { position: absolute; inset: auto 0 0 0; padding: .8em 1em; background: rgba(190, 18, 60, .9); color: #fff; font-weight: 600; text-align: center; }
+.sc-media .media-youtube { height: 100%; width: auto; max-width: 100%; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+.sc-media .media-youtube.yt-hidden { box-shadow: none; }
+.media-preview .media-youtube { max-height: none; border-radius: 8px; }
+.yt-add { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.yt-add .input { flex: 1; }
+.yt-logo { flex: none; width: 30px; height: 22px; border-radius: 6px; background: #ff0033; color: #fff; display: grid; place-items: center; font-size: 11px; }
+.check-row { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.check-row input { accent-color: var(--admin-green, #8BBF77); }
+
+/* ============ Animaties ============ */
+/* Scène-overgangen op beamer en telefoon */
+.sc-scene { display: flex; flex-direction: column; animation: sceneIn .7s both cubic-bezier(.2,.8,.2,1); }
+.sc-scene > * { flex: 1; min-height: 0; }
+@keyframes sceneIn { from { opacity: 0; transform: translateY(24px) scale(.985); filter: blur(6px); } }
+.scene-roundIntro { animation-name: sceneZoom; }
+@keyframes sceneZoom { from { opacity: 0; transform: scale(1.08); } }
+.p-scene { flex: 1; display: flex; flex-direction: column; animation: sceneIn .45s both cubic-bezier(.2,.8,.2,1); }
+
+/* Ronde-intro: een lichtband die over het scherm veegt */
+.round-intro { position: relative; overflow: hidden; }
+.ri-sweep { position: absolute; inset: -20% auto -20% -60%; width: 45%; transform: skewX(-20deg); pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--primary) 35%, transparent), transparent);
+  animation: sweep 1.6s .1s cubic-bezier(.5,0,.2,1) both; }
+@keyframes sweep { to { left: 120%; } }
+
+/* Onthulling: het goede antwoord springt eruit */
+.sc-opt.good { animation: goodPop .7s cubic-bezier(.2,1.6,.4,1); }
+@keyframes goodPop { 40% { transform: scale(1.05); } }
+.sc-big-answer { animation: pop .6s cubic-bezier(.2,1.6,.4,1); }
+
+/* Scorebord dat schuift */
+.anim-standings li { position: relative; transition: translate 1.1s cubic-bezier(.65,0,.25,1), box-shadow .6s, background .6s; }
+.anim-standings.is-before li { transition: none; }
+.anim-standings li.moved-up { background: color-mix(in srgb, #34d399 16%, var(--surface-2)); }
+.st-move { display: inline-block; margin-left: .6em; font-size: .7em; font-weight: 800; padding: .1em .45em; border-radius: 99px; vertical-align: middle; animation: pop .5s 1s both cubic-bezier(.2,1.6,.4,1); }
+.st-move.up { color: #34d399; background: rgba(52,211,153,.15); }
+.st-move.down { color: #f87171; background: rgba(248,113,113,.12); }
+
+/* Animaties uit (instelling per quiz) */
+.anim-off *:not(.audioviz > i), .anim-off *::before, .anim-off *::after {
+  animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+  transition-duration: 0s !important; transition-delay: 0s !important;
+}
+.anim-off .ri-sweep, .anim-off .confetti { display: none; }
