@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, forwardRef, useImperativeHandle } from 'react';
+import { useEffect, useId, useRef, useState, forwardRef, useImperativeHandle } from 'react';
 import { themeVars, themeClass, LETTERS, OPTION_COLORS } from '../theme.js';
 import { api, setKey, getKey } from '../api.js';
 
@@ -194,20 +194,29 @@ export function Icon({ name, size = 18 }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d={p} /></svg>;
 }
 
-// 1QUIZ-logo, afgeleid van het 1CON-logo. Kleur van "QUIZ" volgt het thema (--logo-text).
+// 1QUIZ-logo, afgeleid van het 1CON-logo: groene 1, de Q is de 1CON-punthaak (de C) met stok en staart.
+// Kleur van "QUIZ" volgt het thema (--logo-text).
 export function Logo({ size = 'md', className = '', pulse = false }) {
+  const clip = 'q' + useId().replace(/:/g, '');
+  const navy = { stroke: 'var(--logo-text, #0B3780)' };
   return (
-    <svg className={`logo logo-${size} ${pulse ? 'pulse' : ''} ${className}`} viewBox="40 370 1060 360" role="img" aria-label="1QUIZ">
+    <svg className={`logo logo-${size} ${pulse ? 'pulse' : ''} ${className}`} viewBox="60 370 1115 480" role="img" aria-label="1QUIZ">
+      <defs><clipPath id={clip}><rect x="200" y="408" width="299" height="288" /></clipPath></defs>
       <g fill="#8BBF77">
         <rect x="150" y="390" width="60" height="313" rx="12" />
         <path d="M182 418 L92 508" stroke="#8BBF77" strokeWidth="44" strokeLinecap="round" />
       </g>
-      <g style={{ fill: 'var(--logo-text, #0B3780)' }} fillRule="evenodd">
-        <path d="M360 403 C440 403 480 440 480 552 C480 664 440 701 360 701 C280 701 240 664 240 552 C240 440 280 403 360 403 Z M360 453 C315 453 301 478 301 552 C301 626 315 651 360 651 C405 651 419 626 419 552 C419 478 405 453 360 453 Z" />
-        <path d="M392 618 L432 578 L512 658 Q518 664 512 670 L486 696 Q480 702 474 696 Z" />
-        <path d="M530 408 H588 V585 Q588 648 645 648 Q702 648 702 585 V408 H760 V585 Q760 701 645 701 Q530 701 530 585 Z" />
-        <rect x="792" y="408" width="58" height="288" />
-        <path d="M882 408 H1082 V458 L950 646 H1084 V696 H880 V646 L1012 458 H882 Z" />
+      <g fill="none" strokeWidth="58" strokeLinejoin="round" style={navy}>
+        <path clipPath={`url(#${clip})`} d="M499 418 L284 552 L499 686" />
+        <path d="M470 806 L556 720" strokeLinecap="round" />
+      </g>
+      <g style={{ fill: 'var(--logo-text, #0B3780)' }}>
+        <rect x="441" y="408" width="58" height="398" />
+        <g transform="translate(75 0)">
+          <path d="M530 408 H588 V585 Q588 648 645 648 Q702 648 702 585 V408 H760 V585 Q760 701 645 701 Q530 701 530 585 Z" />
+          <rect x="792" y="408" width="58" height="288" />
+          <path d="M882 408 H1082 V458 L950 646 H1084 V696 H880 V646 L1012 458 H882 Z" />
+        </g>
       </g>
     </svg>
   );
