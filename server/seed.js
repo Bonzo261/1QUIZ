@@ -1,7 +1,11 @@
 // Demo-quiz bij de eerste start, zodat er meteen iets te proberen valt.
 import fs from 'node:fs';
 import path from 'node:path';
-import { QUIZ_DIR, MEDIA_DIR, newId, saveQuiz } from './store.js';
+import { fileURLToPath } from 'node:url';
+import { QUIZ_DIR, MEDIA_DIR, DATA_DIR, newId, saveQuiz } from './store.js';
+
+const DEMO_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'demo');
+const SEEDED_FILE = path.join(DATA_DIR, 'seeded.json');
 
 const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
 <defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#0b1020"/><stop offset="1" stop-color="#1b1140"/></linearGradient></defs>
@@ -44,4 +48,25 @@ export function seedDemo() {
     ],
     createdAt: Date.now(),
   });
+}
+
+// Testquiz met alle vraagtypen en mediasoorten. Wordt één keer toegevoegd, ook als er al quizzen zijn.
+// Bestaande quizzen worden nooit overschreven, en wie de testquiz verwijdert krijgt hem niet terug.
+export function seedTestQuiz() {
+  let seeded = [];
+  try { seeded = JSON.parse(fs.readFileSync(SEEDED_FILE, 'utf8')); } catch {}
+  if (seeded.includes('testquiz-1')) return;
+  try {
+    const quiz = JSON.parse(fs.readFileSync(path.join(DEMO_DIR, 'testquiz.json'), 'utf8'));
+    if (!fs.existsSync(path.join(QUIZ_DIR, `${quiz.id}.json`))) {
+      for (const f of fs.readdirSync(path.join(DEMO_DIR, 'media'))) {
+        const dest = path.join(MEDIA_DIR, f);
+        if (!fs.existsSync(dest)) fs.copyFileSync(path.join(DEMO_DIR, 'media', f), dest);
+      }
+      saveQuiz({ ...quiz, createdAt: Date.now() });
+    }
+    fs.writeFileSync(SEEDED_FILE, JSON.stringify([...seeded, 'testquiz-1']));
+  } catch (e) {
+    console.warn('Testquiz kon niet worden toegevoegd:', e.message);
+  }
 }
