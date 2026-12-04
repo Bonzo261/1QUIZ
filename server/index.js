@@ -15,7 +15,7 @@ import {
 } from './store.js';
 import * as auth from './auth.js';
 import { GameHub } from './game.js';
-import { seedDemo } from './seed.js';
+import { seedDemo, seedTestQuiz } from './seed.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.join(__dirname, '..', 'dist');
@@ -25,6 +25,7 @@ const config = loadConfig();
 const created = auth.ensureAdmin(config.password);
 if (created) console.log(`  Beheerder aangemaakt: gebruikersnaam "admin", wachtwoord ${process.env.QUIZ_PASSWORD ? 'uit QUIZ_PASSWORD' : '"' + config.password + '"'}`);
 seedDemo();
+seedTestQuiz();
 assignOwnerless(auth.firstAdmin().id);
 
 const app = express();

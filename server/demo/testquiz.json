@@ -1,0 +1,374 @@
+{
+  "id": "testquiz-1con",
+  "title": "1CON Testquiz: alles erin",
+  "description": "Proefquiz met alle vraagtypen en mediasoorten: tekst, afbeelding, audio, video en YouTube.",
+  "theme": {
+    "preset": "1quiz"
+  },
+  "settings": {
+    "defaultTime": 30,
+    "defaultPoints": 1,
+    "speedBonus": true,
+    "joker": true,
+    "imagesOnPhones": true,
+    "animations": true,
+    "defaultMode": "solo"
+  },
+  "rounds": [
+    {
+      "id": "8b8c70bd",
+      "title": "Muziek",
+      "description": "Oren open: audio en YouTube zonder beeld.",
+      "questions": [
+        {
+          "id": "31c441e4",
+          "type": "open",
+          "text": "Van welke componist is deze melodie?",
+          "points": 1,
+          "time": 30,
+          "media": {
+            "type": "audio",
+            "url": "/media/t1-ode.mp3",
+            "name": "t1-ode.mp3"
+          },
+          "accepted": [
+            "Beethoven",
+            "Ludwig van Beethoven"
+          ],
+          "answerMedia": {
+            "type": "image",
+            "url": "/media/t1-beethoven.jpg",
+            "name": "t1-beethoven.jpg"
+          },
+          "explanation": "Ode an die Freude uit de 9e symfonie, tegenwoordig ook het Europese volkslied."
+        },
+        {
+          "id": "979d4002",
+          "type": "open",
+          "text": "Welke band hoor je hier?",
+          "points": 1,
+          "time": 30,
+          "media": {
+            "type": "youtube",
+            "videoId": "fJ9rUzIMcZQ",
+            "url": "https://youtu.be/fJ9rUzIMcZQ",
+            "start": 0,
+            "end": 25,
+            "hideVideo": true,
+            "showOnReveal": true,
+            "name": "YouTube"
+          },
+          "accepted": [
+            "Queen"
+          ],
+          "explanation": "Bohemian Rhapsody (1975)."
+        },
+        {
+          "id": "bd7ad1eb",
+          "type": "multiple",
+          "text": "Welke band maakte dit nummer?",
+          "points": 1,
+          "time": 20,
+          "media": {
+            "type": "youtube",
+            "videoId": "djV11Xbc914",
+            "url": "https://youtu.be/djV11Xbc914",
+            "start": 0,
+            "end": 20,
+            "hideVideo": true,
+            "showOnReveal": true,
+            "name": "YouTube"
+          },
+          "options": [
+            "Europe",
+            "a-ha",
+            "Duran Duran",
+            "Depeche Mode"
+          ],
+          "correct": 1,
+          "explanation": "Take On Me, met de beroemde getekende clip."
+        },
+        {
+          "id": "542676e1",
+          "type": "truefalse",
+          "text": "Dit nummer werd later een bekende internetgrap.",
+          "points": 1,
+          "time": 15,
+          "media": {
+            "type": "youtube",
+            "videoId": "dQw4w9WgXcQ",
+            "url": "https://youtu.be/dQw4w9WgXcQ",
+            "start": 43,
+            "end": 58,
+            "hideVideo": true,
+            "showOnReveal": true,
+            "name": "YouTube"
+          },
+          "correct": true,
+          "explanation": "Rickrollen: je denkt een link te openen en krijgt Rick Astley."
+        },
+        {
+          "id": "3045948f",
+          "type": "estimate",
+          "text": "In welk jaar verscheen Bohemian Rhapsody van Queen? Dichtstbij wint.",
+          "points": 2,
+          "time": 30,
+          "media": null,
+          "correct": 1975,
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "21fd6bc3",
+      "title": "Film",
+      "description": "Plaatjes, een filmfragmentje en een filmhit.",
+      "questions": [
+        {
+          "id": "5d1eee2f",
+          "type": "open",
+          "text": "Welke film zoeken we?",
+          "points": 1,
+          "time": 30,
+          "media": {
+            "type": "image",
+            "url": "/media/t1-rebus-leeuw.jpg",
+            "name": "t1-rebus-leeuw.jpg"
+          },
+          "accepted": [
+            "De Leeuwenkoning",
+            "The Lion King",
+            "Lion King",
+            "Leeuwenkoning"
+          ]
+        },
+        {
+          "id": "b5611ac7",
+          "type": "multiple",
+          "text": "Welke film zoeken we?",
+          "points": 1,
+          "time": 20,
+          "media": {
+            "type": "image",
+            "url": "/media/t1-rebus-schip.jpg",
+            "name": "t1-rebus-schip.jpg"
+          },
+          "options": [
+            "Pirates of the Caribbean",
+            "Titanic",
+            "Frozen",
+            "Finding Nemo"
+          ],
+          "correct": 1
+        },
+        {
+          "id": "1235a978",
+          "type": "multiple",
+          "text": "Voor welke film werd dit nummer geschreven?",
+          "points": 1,
+          "time": 30,
+          "media": {
+            "type": "youtube",
+            "videoId": "btPJPFnesV4",
+            "url": "https://youtu.be/btPJPFnesV4",
+            "start": 0,
+            "end": 25,
+            "hideVideo": true,
+            "showOnReveal": true,
+            "name": "YouTube"
+          },
+          "options": [
+            "Rocky III",
+            "Top Gun",
+            "Karate Kid",
+            "Footloose"
+          ],
+          "correct": 0,
+          "explanation": "Eye of the Tiger van Survivor, geschreven op verzoek van Sylvester Stallone."
+        },
+        {
+          "id": "09f9c8d9",
+          "type": "multiple",
+          "text": "Waar diende dit aftelbeeld voor aan het begin van een filmrol?",
+          "points": 1,
+          "time": 30,
+          "media": {
+            "type": "video",
+            "url": "/media/t1-aftelbeeld.mp4",
+            "name": "t1-aftelbeeld.mp4"
+          },
+          "options": [
+            "Om de projector op tijd te starten",
+            "Als reclame voor de bioscoop",
+            "Om het publiek stil te krijgen",
+            "Om de film te beveiligen"
+          ],
+          "correct": 0,
+          "explanation": "De projectionist kon zo precies op het goede moment overschakelen."
+        },
+        {
+          "id": "063c12f1",
+          "type": "truefalse",
+          "text": "Toy Story (1995) was de eerste speelfilm die volledig met de computer geanimeerd is.",
+          "points": 1,
+          "time": 15,
+          "media": null,
+          "correct": true
+        },
+        {
+          "id": "6f5f2fd4",
+          "type": "estimate",
+          "text": "Hoeveel Oscars won Titanic (1997)?",
+          "points": 1,
+          "time": 30,
+          "media": null,
+          "correct": 11,
+          "unit": "Oscars"
+        }
+      ]
+    },
+    {
+      "id": "a7bd55f1",
+      "title": "Games",
+      "description": "Van 1972 tot nu.",
+      "questions": [
+        {
+          "id": "5fb54e75",
+          "type": "open",
+          "text": "Welk klassiek spel uit 1972 zie je hier nagedaan?",
+          "points": 1,
+          "time": 30,
+          "media": {
+            "type": "video",
+            "url": "/media/t1-pong.mp4",
+            "name": "t1-pong.mp4"
+          },
+          "accepted": [
+            "Pong"
+          ]
+        },
+        {
+          "id": "735f91b9",
+          "type": "multiple",
+          "text": "Bij welk spel horen deze blokjes, en waar kwam de maker vandaan?",
+          "points": 1,
+          "time": 30,
+          "media": {
+            "type": "image",
+            "url": "/media/t1-blokjes.jpg",
+            "name": "t1-blokjes.jpg"
+          },
+          "options": [
+            "Tetris, Sovjet-Unie",
+            "Tetris, Japan",
+            "Columns, Japan",
+            "Puyo Puyo, Zuid-Korea"
+          ],
+          "correct": 0,
+          "explanation": "Aleksej Pazjitnov maakte Tetris in 1984 in Moskou."
+        },
+        {
+          "id": "e603a58b",
+          "type": "estimate",
+          "text": "Hoeveel tonen hoor je in dit 8-bit deuntje?",
+          "points": 1,
+          "time": 30,
+          "media": {
+            "type": "audio",
+            "url": "/media/t1-tonen.mp3",
+            "name": "t1-tonen.mp3"
+          },
+          "correct": 13,
+          "unit": "tonen"
+        },
+        {
+          "id": "fde6e2da",
+          "type": "open",
+          "text": "In welke fictieve staat speelt GTA VI zich af?",
+          "points": 1,
+          "time": 30,
+          "media": {
+            "type": "youtube",
+            "videoId": "QdBZY2fkU-0",
+            "url": "https://youtu.be/QdBZY2fkU-0",
+            "start": 0,
+            "end": 30,
+            "hideVideo": false,
+            "showOnReveal": true,
+            "name": "YouTube"
+          },
+          "accepted": [
+            "Leonida"
+          ],
+          "explanation": "Leonida is Rockstars versie van Florida, met Vice City als grote stad."
+        },
+        {
+          "id": "f0cf28c2",
+          "type": "truefalse",
+          "text": "Counter-Strike begon als mod voor Half-Life.",
+          "points": 1,
+          "time": 15,
+          "media": null,
+          "correct": true
+        }
+      ]
+    },
+    {
+      "id": "e0d41f84",
+      "title": "Nieuws",
+      "description": "Nieuws van 2026 (stand: 4 december 2026).",
+      "questions": [
+        {
+          "id": "e8c668be",
+          "type": "multiple",
+          "text": "Welk land werd in juli 2026 wereldkampioen voetbal?",
+          "points": 1,
+          "time": 30,
+          "media": null,
+          "options": [
+            "Argentinië",
+            "Frankrijk",
+            "Spanje",
+            "Brazilië"
+          ],
+          "correct": 2,
+          "explanation": "Spanje won de finale van Argentinië in het stadion van New York/New Jersey."
+        },
+        {
+          "id": "759e9360",
+          "type": "estimate",
+          "text": "Hoeveel landen deden er mee aan het WK voetbal van 2026?",
+          "points": 1,
+          "time": 30,
+          "media": null,
+          "correct": 48,
+          "unit": "landen",
+          "explanation": "Voor het eerst 48 in plaats van 32."
+        },
+        {
+          "id": "ee316f2e",
+          "type": "open",
+          "text": "Welk land won het Eurovisie Songfestival 2026 in Wenen?",
+          "points": 1,
+          "time": 30,
+          "media": null,
+          "accepted": [
+            "Bulgarije",
+            "Bulgaria"
+          ],
+          "explanation": "DARA won met Bangaranga."
+        },
+        {
+          "id": "da8c571c",
+          "type": "truefalse",
+          "text": "De Olympische Winterspelen van 2026 werden in Italië gehouden.",
+          "points": 1,
+          "time": 15,
+          "media": null,
+          "correct": true,
+          "explanation": "In Milaan en Cortina d'Ampezzo."
+        }
+      ]
+    }
+  ]
+}

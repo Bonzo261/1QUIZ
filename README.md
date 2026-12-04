@@ -26,6 +26,8 @@ Er zijn twee rollen:
 
 Bij de eerste start wordt de beheerder `admin` aangemaakt met het wachtwoord uit `QUIZ_PASSWORD` (standaard `quizmaster`). Wijzig dat wachtwoord daarna via je naam rechtsboven. Quizzen van vóór de gebruikersaccounts worden automatisch van de beheerder. Meerdere quizzen kunnen tegelijk live lopen. Elke quiz krijgt een eigen spelcode van vier tekens, een eigen beamerscherm (`/screen/CODE`) en een eigen QR-code. Spelers doen mee via de QR-code of door de code in te vullen op de startpagina. De beheerder ziet en bestuurt alle lopende quizzen; een quiz die 12 uur niets doet, wordt automatisch opgeruimd.
 
+**Testquiz**: bij de start wordt eenmalig de quiz *1CON Testquiz: alles erin* toegevoegd, met vier rondes (muziek, film, games, nieuws) en alle vraagtypen en mediasoorten, inclusief YouTube. Bestaande quizzen blijven ongemoeid; verwijder je de testquiz, dan komt hij niet terug. Alle media in de testquiz is zelf gemaakt (melodieën uit het publieke domein, eigen video's en afbeeldingen).
+
 ## Starten met Docker (aanbevolen, cloud-VM of eigen laptop)
 
 De image staat op Docker Hub als [`bonzo261/1quiz`](https://hub.docker.com/r/bonzo261/1quiz) (voor gewone pc's en voor ARM, zoals een Raspberry Pi of Apple Silicon).
