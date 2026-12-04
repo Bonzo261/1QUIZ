@@ -17,11 +17,27 @@ Pubquiz-software voor de 1CON LAN-party. Eén computer draait de quiz, de beamer
 
 ## Starten met Docker (aanbevolen, cloud-VM of eigen laptop)
 
+De image staat op Docker Hub als [`bonzo261/1quiz`](https://hub.docker.com/r/bonzo261/1quiz) (voor gewone pc's en voor ARM, zoals een Raspberry Pi of Apple Silicon).
+
+**Snel, met één commando:**
+
 ```bash
-git clone https://github.com/Bonzo261/1QUIZ.git
-cd 1QUIZ
-QUIZ_PASSWORD=geheim docker compose up -d --build
+docker run -d --name 1quiz -p 3000:3000 \
+  -e QUIZ_PASSWORD=geheim \
+  -v ./data:/data \
+  --restart unless-stopped \
+  bonzo261/1quiz:latest
 ```
+
+**Of met Docker Compose** (download alleen [`docker-compose.yml`](docker-compose.yml)):
+
+```bash
+QUIZ_PASSWORD=geheim docker compose up -d
+```
+
+Bijwerken naar de nieuwste versie: `docker compose pull && docker compose up -d`.
+
+Zelf bouwen vanuit de broncode kan ook: clone de repository, vervang in `docker-compose.yml` de regel `image:` door `build: .` en start met `docker compose up -d --build`.
 
 Open daarna `http://<adres-van-de-computer>:3000`. Quizzen en media worden bewaard in de map `data/`.
 
@@ -53,6 +69,16 @@ De server toont bij het opstarten de adressen waarop spelers kunnen meedoen.
 3. Open `/screen` op de beamer en klik één keer (voor geluid en volledig scherm).
 4. Spelers scannen de QR-code en vullen hun naam in.
 5. Druk op **spatie** om door de quiz te gaan: ronde-intro, vraag, sluiten, antwoord, tussenstand, eindstand.
+
+## Nieuwe versie op Docker Hub zetten
+
+Elke push naar `main` bouwt automatisch een nieuwe `latest` via GitHub Actions. Een versie vastleggen doe je met een tag:
+
+```bash
+git tag v1.0.0 && git push origin v1.0.0   # levert bonzo261/1quiz:1.0.0 en :1.0
+```
+
+De workflow heeft twee repository secrets nodig: `DOCKERHUB_USERNAME` (`bonzo261`) en `DOCKERHUB_TOKEN` (een access token van Docker Hub).
 
 ## Ontwikkelen
 

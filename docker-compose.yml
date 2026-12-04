@@ -1,7 +1,8 @@
 services:
   quiz:
-    build: .
-    container_name: 1con-pubquiz
+    # Kant-en-klare image van Docker Hub. Zelf bouwen? Vervang 'image' door 'build: .'
+    image: bonzo261/1quiz:latest
+    container_name: 1quiz
     restart: unless-stopped
     ports:
       - "3000:3000"
