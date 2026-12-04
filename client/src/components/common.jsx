@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, forwardRef, useImperativeHandle } from 'react';
+import { useEffect, useRef, useState, forwardRef, useImperativeHandle } from 'react';
 import { themeVars, themeClass, LETTERS, OPTION_COLORS } from '../theme.js';
 import { api, setKey, getKey } from '../api.js';
 
@@ -197,19 +197,15 @@ export function Icon({ name, size = 18 }) {
 // 1QUIZ-logo, afgeleid van het 1CON-logo: groene 1, de Q is de 1CON-punthaak (de C) met stok en staart.
 // Kleur van "QUIZ" volgt het thema (--logo-text).
 export function Logo({ size = 'md', className = '', pulse = false }) {
-  const clip = 'q' + useId().replace(/:/g, '');
-  const navy = { stroke: 'var(--logo-text, #0B3780)' };
   return (
     <svg className={`logo logo-${size} ${pulse ? 'pulse' : ''} ${className}`} viewBox="60 370 990 480" role="img" aria-label="1QUIZ">
-      <defs><clipPath id={clip}><rect x="180" y="408" width="258" height="288" /></clipPath></defs>
       <path fill="#8BBF77" stroke="#8BBF77" strokeWidth="10" strokeLinejoin="round" d="M155 698 H205 V420 L180 395 L73 502 L98.5 527.5 L155 471 Z" />
-      <g fill="none" strokeWidth="60" strokeLinejoin="round" style={navy}>
-        <path clipPath={`url(#${clip})`} d="M412 400 L262 552 L412 704" />
-        <path d="M409 806 L475 740" strokeLinecap="round" />
+      <g transform="translate(5 0)" style={{ fill: 'var(--logo-text, #0B3780)', stroke: 'var(--logo-text, #0B3780)' }}>
+        <path fillRule="evenodd" strokeWidth="6" strokeLinejoin="round" d="M374 398 L438 462 V800 H380 V712.4 L234 566.4 Q219.6 552 234 537.6 Z M380 476.4 L304.4 552 L380 627.6 Z" />
+        <path d="M409 806 L475 740" strokeWidth="60" strokeLinecap="round" />
       </g>
       <g style={{ fill: 'var(--logo-text, #0B3780)' }}>
-        <rect x="380" y="408" width="58" height="398" />
-        <g transform="translate(-42 0)">
+                <g transform="translate(-37 0)">
           <path d="M530 408 H588 V585 Q588 648 645 648 Q702 648 702 585 V408 H760 V585 Q760 701 645 701 Q530 701 530 585 Z" />
           <rect x="792" y="408" width="58" height="288" />
           <path d="M882 408 H1082 V458 L950 646 H1084 V696 H880 V646 L1012 458 H882 Z" />
