@@ -1,0 +1,214 @@
+import { useEffect, useRef, useState, forwardRef, useImperativeHandle } from 'react';
+import { themeVars, themeClass, LETTERS, OPTION_COLORS } from '../theme.js';
+import { api, setKey, getKey } from '../api.js';
+
+// Kader dat de thema-variabelen van een quiz toepast
+export function Themed({ theme, className = '', children, style }) {
+  return (
+    <div className={`${themeClass(theme)} ${className}`} style={{ ...themeVars(theme), ...style }}>
+      {children}
+    </div>
+  );
+}
+
+// Tikkende klok op basis van servertijd
+export function useNow(now, active = true, interval = 200) {
+  const [t, setT] = useState(now());
+  useEffect(() => {
+    if (!active) return;
+    const id = setInterval(() => setT(now()), interval);
+    return () => clearInterval(id);
+  }, [active, now, interval]);
+  return t;
+}
+
+export function Countdown({ openedAt, endsAt, now, variant = 'ring', size = 120 }) {
+  const t = useNow(now, !!endsAt);
+  if (!endsAt) return null;
+  const total = Math.max(1, endsAt - openedAt);
+  const left = Math.max(0, endsAt - t);
+  const frac = left / total;
+  const secs = Math.ceil(left / 1000);
+  const urgent = secs <= 5;
+  if (variant === 'bar') {
+    return (
+      <div className={`timebar ${urgent ? 'urgent' : ''}`}>
+        <div className="timebar-fill" style={{ transform: `scaleX(${frac})` }} />
+      </div>
+    );
+  }
+  const r = 44, c = 2 * Math.PI * r;
+  return (
+    <div className={`ring ${urgent ? 'urgent' : ''} ${left === 0 ? 'done' : ''}`} style={{ width: size, height: size }}>
+      <svg viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r={r} className="ring-track" />
+        <circle cx="50" cy="50" r={r} className="ring-fill" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} />
+      </svg>
+      <span>{secs}</span>
+    </div>
+  );
+}
+
+// Media-weergave. Op de beamer (controllable) volgt hij play/pause-opdrachten van de quizmaster.
+export const Media = forwardRef(function Media({ media, autoPlay = false, controls = true, className = '' }, ref) {
+  const el = useRef(null);
+  const start = Number(media?.start) || 0;
+  const end = Number(media?.end) || 0;
+  useImperativeHandle(ref, () => ({
+    play: () => el.current?.play().catch(() => {}),
+    pause: () => el.current?.pause(),
+    restart: () => { if (el.current) { el.current.currentTime = start; el.current.play().catch(() => {}); } },
+  }));
+  useEffect(() => {
+    const m = el.current; if (!m) return;
+    const onLoaded = () => { if (start) m.currentTime = start; if (autoPlay) m.play().catch(() => {}); };
+    const onTime = () => { if (end && m.currentTime >= end) m.pause(); };
+    m.addEventListener('loadedmetadata', onLoaded);
+    m.addEventListener('timeupdate', onTime);
+    return () => { m.removeEventListener('loadedmetadata', onLoaded); m.removeEventListener('timeupdate', onTime); };
+  }, [media?.url, start, end, autoPlay]);
+
+  if (!media?.url) return null;
+  if (media.type === 'image') return <img className={`media media-image ${className}`} src={media.url} alt="" />;
+  if (media.type === 'video') return <video ref={el} className={`media media-video ${className}`} src={media.url} controls={controls} playsInline preload="auto" />;
+  if (media.type === 'audio') {
+    return (
+      <div className={`media media-audio ${className}`}>
+        <AudioViz />
+        <audio ref={el} src={media.url} controls={controls} preload="auto" />
+      </div>
+    );
+  }
+  return null;
+});
+
+function AudioViz() {
+  return (
+    <div className="audioviz" aria-hidden>
+      {Array.from({ length: 24 }, (_, i) => <i key={i} style={{ animationDelay: `${(i * 137) % 900}ms` }} />)}
+    </div>
+  );
+}
+
+export function OptionBadge({ i }) {
+  return <span className="opt-badge" style={{ background: OPTION_COLORS[i % 6] }}>{LETTERS[i]}</span>;
+}
+
+export function correctText(q) {
+  if (!q) return '';
+  if (q.type === 'multiple') return `${LETTERS[q.correct]}. ${q.options?.[q.correct] ?? ''}`;
+  if (q.type === 'truefalse') return q.correct ? 'Waar' : 'Niet waar';
+  if (q.type === 'open') return (q.accepted || [])[0] || '';
+  if (q.type === 'estimate') return `${Number(q.correct).toLocaleString('nl-NL')}${q.unit ? ' ' + q.unit : ''}`;
+  return '';
+}
+
+export function answerText(q, v) {
+  if (v == null) return '—';
+  if (q?.type === 'multiple') return `${LETTERS[v]}. ${q.options?.[v] ?? ''}`;
+  if (q?.type === 'truefalse') return v ? 'Waar' : 'Niet waar';
+  if (q?.type === 'estimate') { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n.toLocaleString('nl-NL') : v; }
+  return String(v);
+}
+
+export const TYPE_LABELS = { multiple: 'Meerkeuze', truefalse: 'Waar / niet waar', open: 'Open vraag', estimate: 'Schatvraag' };
+
+export function Standings({ list = [], highlight, limit = 50, showRound = false }) {
+  const max = Math.max(1, ...list.map((p) => p.score));
+  return (
+    <ol className="standings">
+      {list.slice(0, limit).map((p, i) => (
+        <li key={p.id} className={`${p.id === highlight ? 'me' : ''} rank-${p.rank}`} style={{ animationDelay: `${i * 60}ms` }}>
+          <span className="st-rank">{p.rank}</span>
+          <span className="st-name">{p.name}{p.jokerRound != null && <span className="joker-dot" title="Joker ingezet">🃏</span>}</span>
+          <span className="st-bar"><i style={{ transform: `scaleX(${p.score / max})` }} /></span>
+          {showRound && <span className="st-round">+{fmt(p.roundScore)}</span>}
+          <span className="st-score">{fmt(p.score)}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export const fmt = (n) => (Math.round((n || 0) * 10) / 10).toLocaleString('nl-NL');
+
+// Wachtwoordscherm voor beheer en quizmaster
+export function useAdminLogin() {
+  const [ok, setOk] = useState(null);
+  useEffect(() => {
+    if (!getKey()) return setOk(false);
+    api('/api/login', { method: 'POST', body: { password: getKey() } }).then(() => setOk(true), () => setOk(false));
+  }, []);
+  return [ok, setOk];
+}
+
+export function Login({ onOk, title = 'Quizmaster' }) {
+  const [pw, setPw] = useState('');
+  const [err, setErr] = useState('');
+  const submit = async (e) => {
+    e.preventDefault();
+    try {
+      await api('/api/login', { method: 'POST', body: { password: pw } });
+      setKey(pw); onOk();
+    } catch (e2) { setErr(e2.message); }
+  };
+  return (
+    <div className="admin-shell center-page">
+      <form className="card login-card" onSubmit={submit}>
+        <Logo size="lg" />
+        <h1>{title}</h1>
+        <p className="muted">Log in met het quizmaster-wachtwoord.</p>
+        <input className="input" type="password" autoFocus placeholder="Wachtwoord" value={pw} onChange={(e) => setPw(e.target.value)} />
+        {err && <div className="error">{err}</div>}
+        <button className="btn btn-primary btn-block">Inloggen</button>
+        <p className="hint">Standaard: <code>quizmaster</code>. Wijzig via de omgevingsvariabele <code>QUIZ_PASSWORD</code>.</p>
+      </form>
+    </div>
+  );
+}
+
+export function Icon({ name, size = 18 }) {
+  const p = {
+    play: 'M8 5v14l11-7z',
+    pause: 'M7 5h4v14H7zM13 5h4v14h-4z',
+    restart: 'M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z',
+    next: 'M5 5l8 7-8 7zM14 5h3v14h-3z',
+    plus: 'M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z',
+    trash: 'M9 3h6l1 2h4v2H4V5h4zM6 9h12l-1 12H7z',
+    copy: 'M8 8h12v12H8zM4 4h12v2H6v10H4z',
+    up: 'M12 6l7 8H5z',
+    down: 'M12 18l-7-8h14z',
+    edit: 'M4 17v3h3l11-11-3-3zM17 4l3 3 1-1-3-3z',
+    download: 'M11 4h2v9l3-3 1.5 1.5L12 17l-5.5-5.5L8 10l3 3zM5 19h14v2H5z',
+    upload: 'M11 20h2v-9l3 3 1.5-1.5L12 7l-5.5 5.5L8 14l3-3zM5 3h14v2H5z',
+    screen: 'M3 4h18v12H3zM8 20h8v-2H8z',
+    check: 'M9 16.2l-4.2-4.2L3.4 13.4 9 19 21 7l-1.4-1.4z',
+    x: 'M6.4 5L5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12 19 6.4 17.6 5 12 10.6z',
+    clock: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 5h-2v6l5 3 1-1.7-4-2.3z',
+    users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm7 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20c0-3.3 3.1-6 7-6s7 2.7 7 6zm15 0c0-1.6-.5-3-1.4-4.2 3.2.1 5.4 2 5.4 4.2z',
+    back: 'M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z',
+    image: 'M3 5h18v14H3zm2 12h14l-4.5-6-3.5 4.5-2.5-3z',
+    music: 'M9 17a3 3 0 1 1-2-2.8V5l12-2v11a3 3 0 1 1-2-2.8V6.4L9 7.7z',
+    video: 'M3 6h13v12H3zm14 4l4-3v10l-4-3z',
+  }[name];
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d={p} /></svg>;
+}
+
+// 1QUIZ-logo, afgeleid van het 1CON-logo. Kleur van "QUIZ" volgt het thema (--logo-text).
+export function Logo({ size = 'md', className = '', pulse = false }) {
+  return (
+    <svg className={`logo logo-${size} ${pulse ? 'pulse' : ''} ${className}`} viewBox="40 370 1060 360" role="img" aria-label="1QUIZ">
+      <g fill="#8BBF77">
+        <rect x="150" y="390" width="60" height="313" rx="12" />
+        <path d="M182 418 L92 508" stroke="#8BBF77" strokeWidth="44" strokeLinecap="round" />
+      </g>
+      <g style={{ fill: 'var(--logo-text, #0B3780)' }} fillRule="evenodd">
+        <path d="M360 403 C440 403 480 440 480 552 C480 664 440 701 360 701 C280 701 240 664 240 552 C240 440 280 403 360 403 Z M360 453 C315 453 301 478 301 552 C301 626 315 651 360 651 C405 651 419 626 419 552 C419 478 405 453 360 453 Z" />
+        <path d="M392 618 L432 578 L512 658 Q518 664 512 670 L486 696 Q480 702 474 696 Z" />
+        <path d="M530 408 H588 V585 Q588 648 645 648 Q702 648 702 585 V408 H760 V585 Q760 701 645 701 Q530 701 530 585 Z" />
+        <rect x="792" y="408" width="58" height="288" />
+        <path d="M882 408 H1082 V458 L950 646 H1084 V696 H880 V646 L1012 458 H882 Z" />
+      </g>
+    </svg>
+  );
+}

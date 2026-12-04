@@ -1,0 +1,14 @@
+services:
+  quiz:
+    build: .
+    container_name: 1con-pubquiz
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      # Wachtwoord voor beheer en quizmaster
+      QUIZ_PASSWORD: ${QUIZ_PASSWORD:-quizmaster}
+      # Optioneel: vast adres voor de QR-code, bijv. http://quiz.mijndomein.nl
+      PUBLIC_URL: ${PUBLIC_URL:-}
+    volumes:
+      - ./data:/data

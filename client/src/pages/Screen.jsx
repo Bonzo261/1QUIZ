@@ -1,0 +1,253 @@
+import { useEffect, useRef, useState } from 'react';
+import { useGameState, getSocket } from '../api.js';
+import { Logo, Themed, Countdown, Media, Standings, correctText, fmt, TYPE_LABELS } from '../components/common.jsx';
+import { OPTION_COLORS, LETTERS } from '../theme.js';
+
+// Beamerscherm: groot, leesbaar, met media en standen.
+export default function Screen() {
+  const { state, connected, now } = useGameState((s) => s.emit('screen:hello'));
+  const [armed, setArmed] = useState(false);
+  const mediaRef = useRef(null);
+
+  useEffect(() => {
+    const s = getSocket();
+    const on = ({ action }) => mediaRef.current?.[action]?.();
+    s.on('media', on);
+    return () => s.off('media', on);
+  }, []);
+
+  const goFull = () => { setArmed(true); document.documentElement.requestFullscreen?.().catch(() => {}); };
+
+  if (!state) return null;
+  const theme = state.active ? state.quiz.theme : { preset: '1quiz' };
+
+  return (
+    <Themed theme={theme} className="screen">
+      {!armed && (
+        <button className="arm-overlay" onClick={goFull}>
+          <Logo size="lg" />
+          <strong>Klik om het beamerscherm te starten</strong>
+          <span>Zet geluid en volledig scherm aan</span>
+        </button>
+      )}
+      {!connected && <div className="offline-banner">Verbinding met de server verbroken…</div>}
+      {!state.active ? <Idle /> : <Stage state={state} now={now} mediaRef={mediaRef} armed={armed} />}
+    </Themed>
+  );
+}
+
+function Idle() {
+  return (
+    <div className="sc-center">
+      <Logo size="xl" pulse />
+      <h1 className="sc-title">Pubquiz</h1>
+      <p className="sc-sub">Wachten tot de quizmaster een quiz start…</p>
+    </div>
+  );
+}
+
+function Stage({ state, now, mediaRef, armed }) {
+  const { phase } = state;
+  return (
+    <div className={`sc-stage phase-${phase}`}>
+      <TopBar state={state} />
+      {phase === 'lobby' && <Lobby state={state} />}
+      {phase === 'roundIntro' && <RoundIntro state={state} />}
+      {['question', 'locked', 'reveal'].includes(phase) && <QuestionStage state={state} now={now} mediaRef={mediaRef} armed={armed} />}
+      {phase === 'roundEnd' && <RoundEnd state={state} />}
+      {phase === 'final' && <Final state={state} />}
+    </div>
+  );
+}
+
+function TopBar({ state }) {
+  const inQ = ['question', 'locked', 'reveal'].includes(state.phase);
+  return (
+    <header className="sc-top">
+      <div className="sc-brand">
+        {state.quiz.theme?.logo ? <img src={state.quiz.theme.logo} alt="" /> : <Logo size="sm" />}
+        <span>{state.quiz.title}</span>
+      </div>
+      {inQ && <div className="sc-progress">Ronde {state.r + 1} · Vraag {state.q + 1}/{state.round?.questionCount}</div>}
+      <div className="sc-players"><span className="dot" /> {state.playerCount} {state.mode === 'team' ? 'teams' : 'spelers'}</div>
+    </header>
+  );
+}
+
+function useJoinUrl() {
+  const [url, setUrl] = useState(window.location.origin);
+  useEffect(() => {
+    fetch('/api/info').then((r) => r.json()).then((info) => {
+      if (info.publicUrl) return setUrl(info.publicUrl);
+      // Beamer opent via localhost? Dan het netwerkadres tonen zodat telefoons erbij kunnen.
+      if (/^(localhost|127\.)/.test(window.location.hostname) && info.lan?.length) setUrl(info.lan[0]);
+    }).catch(() => {});
+  }, []);
+  return url;
+}
+
+function Lobby({ state }) {
+  const url = useJoinUrl();
+  const team = state.mode === 'team';
+  return (
+    <div className="sc-lobby">
+      <div className="sc-lobby-left">
+        <div className="eyebrow">Doe mee met</div>
+        <h1 className="sc-title">{state.quiz.title}</h1>
+        {state.quiz.description && <p className="sc-sub">{state.quiz.description}</p>}
+        <div className="join-steps">
+          <div><b>1</b> Scan de QR-code of ga naar</div>
+          <div className="join-url">{url.replace(/^https?:\/\//, '')}</div>
+          {/^https?:\/\/(localhost|127\.)/.test(url) && <div className="sc-warn">Let op: dit adres werkt niet op telefoons. Open het beamerscherm via het netwerkadres van deze computer, of stel PUBLIC_URL in.</div>}
+          <div><b>2</b> Vul je {team ? 'teamnaam' : 'naam'} in en wacht op de start</div>
+        </div>
+      </div>
+      <div className="qr-card"><img src={`/api/qr?url=${encodeURIComponent(url)}`} alt="QR-code" /></div>
+      <div className="sc-lobby-players">
+        <div className="eyebrow">{state.players.length} {team ? 'teams' : 'spelers'} binnen</div>
+        <div className="chips">
+          {state.players.map((p) => <span key={p.id} className={`chip ${p.connected ? '' : 'off'}`}>{p.name}</span>)}
+          {!state.players.length && <span className="muted">Nog niemand… wees de eerste!</span>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RoundIntro({ state }) {
+  const jokers = state.players.filter((p) => p.jokerRound === state.r).length;
+  return (
+    <div className="sc-center round-intro">
+      <div className="round-num">Ronde {state.r + 1}</div>
+      <h1 className="sc-title xl">{state.round.title}</h1>
+      {state.round.description && <p className="sc-sub">{state.round.description}</p>}
+      <p className="sc-meta">{state.round.questionCount} vragen</p>
+      {state.quiz.settings?.joker && <p className="sc-meta">🃏 Zet nu je joker in voor dubbele punten{jokers ? ` · ${jokers} ingezet` : ''}</p>}
+    </div>
+  );
+}
+
+function QuestionStage({ state, now, mediaRef, armed }) {
+  const q = state.question;
+  const reveal = state.phase === 'reveal';
+  const hasMedia = !!q.media?.url;
+  const total = (state.distribution || []).reduce((a, b) => a + b, 0) || 1;
+  return (
+    <div className={`sc-question ${hasMedia ? 'with-media' : ''}`}>
+      <div className="sc-q-head">
+        <div className="sc-q-tags">
+          <span className="tag">{TYPE_LABELS[q.type]}</span>
+          <span className="tag">{q.points} {q.points === 1 ? 'punt' : 'punten'}</span>
+        </div>
+        <h1 className="sc-q-text">{q.text}</h1>
+      </div>
+      <div className="sc-q-side">
+        {state.phase === 'question' && state.endsAt && <Countdown openedAt={state.openedAt} endsAt={state.endsAt} now={now} size={150} />}
+        {state.phase === 'locked' && <div className="sc-locked">Tijd!</div>}
+        <div className="sc-answered"><b>{state.answerCount}<small>/{state.playerCount}</small></b><span>antwoorden</span></div>
+      </div>
+
+      {hasMedia && (
+        <div className="sc-media">
+          <Media key={q.id} ref={mediaRef} media={reveal && q.answerMedia?.url ? q.answerMedia : q.media} autoPlay={armed && !reveal} controls={false} />
+        </div>
+      )}
+
+      <div className="sc-answers">
+        {q.type === 'multiple' && (
+          <div className={`sc-options n${q.options.length}`}>
+            {q.options.map((o, i) => {
+              const good = reveal && q.correct === i;
+              const cnt = state.distribution?.[i] || 0;
+              return (
+                <div key={i} className={`sc-opt ${reveal ? (good ? 'good' : 'fade') : ''}`} style={{ '--c': OPTION_COLORS[i] }}>
+                  <b>{LETTERS[i]}</b><span>{o}</span>
+                  {reveal && <em className="sc-count" style={{ '--p': cnt / total }}>{cnt}</em>}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {q.type === 'truefalse' && (
+          <div className="sc-options n2">
+            {[true, false].map((v, i) => (
+              <div key={i} className={`sc-opt ${reveal ? (q.correct === v ? 'good' : 'fade') : ''}`} style={{ '--c': v ? '#10b981' : '#f43f5e' }}>
+                <b>{v ? '✓' : '✗'}</b><span>{v ? 'Waar' : 'Niet waar'}</span>
+                {reveal && <em className="sc-count">{state.distribution?.[i] || 0}</em>}
+              </div>
+            ))}
+          </div>
+        )}
+        {reveal && (q.type === 'open' || q.type === 'estimate') && (
+          <div className="sc-reveal-open">
+            <div className="eyebrow">Het juiste antwoord</div>
+            <div className="sc-big-answer">{correctText(q)}</div>
+            {q.type === 'estimate' && state.estimates?.length > 0 && (
+              <div className="estimates">
+                {state.estimates.map((e, i) => (
+                  <span key={i} className={`chip ${e.correct ? 'win' : ''}`}>{e.name}: {Number(String(e.value).replace(',', '.')).toLocaleString('nl-NL')}</span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {reveal && (
+          <div className="sc-reveal-foot">
+            {q.explanation && <p className="sc-expl">{q.explanation}</p>}
+            <p className="sc-winners">
+              {state.winners?.length
+                ? <>✓ Goed: {state.winners.slice(0, 12).join(', ')}{state.winners.length > 12 ? ` en ${state.winners.length - 12} anderen` : ''}</>
+                : 'Niemand had het goed!'}
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function RoundEnd({ state }) {
+  return (
+    <div className="sc-standings">
+      <div className="eyebrow">Tussenstand na ronde {state.r + 1}</div>
+      <h1 className="sc-title">{state.round.title}</h1>
+      <Standings list={state.standings} limit={12} showRound />
+    </div>
+  );
+}
+
+function Final({ state }) {
+  const top = state.standings.slice(0, 3);
+  const order = [top[1], top[0], top[2]];
+  return (
+    <div className="sc-final">
+      <Confetti />
+      <div className="eyebrow">Eindstand</div>
+      <h1 className="sc-title">{state.quiz.title}</h1>
+      <div className="podium">
+        {order.map((p, i) => p && (
+          <div key={p.id} className={`podium-col place-${p.rank}`} style={{ animationDelay: `${[600, 1200, 0][i]}ms` }}>
+            <div className="podium-name">{p.name}</div>
+            <div className="podium-score">{fmt(p.score)}</div>
+            <div className="podium-block">{['🥇', '🥈', '🥉'][p.rank - 1] || p.rank}</div>
+          </div>
+        ))}
+      </div>
+      {state.standings.length > 3 && <div className="final-rest"><Standings list={state.standings.slice(3)} limit={9} /></div>}
+    </div>
+  );
+}
+
+function Confetti() {
+  const colors = ['var(--primary)', 'var(--accent)', '#facc15', '#ffffff'];
+  return (
+    <div className="confetti" aria-hidden>
+      {Array.from({ length: 80 }, (_, i) => (
+        <i key={i} style={{
+          left: `${(i * 37) % 100}%`, background: colors[i % 4],
+          animationDelay: `${(i * 53) % 3000}ms`, animationDuration: `${3000 + ((i * 71) % 2500)}ms`,
+        }} />
+      ))}
+    </div>
+  );
+}
