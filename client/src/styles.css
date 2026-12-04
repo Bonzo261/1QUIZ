@@ -621,3 +621,13 @@ textarea.input { resize: vertical; }
   transition-duration: 0s !important; transition-delay: 0s !important;
 }
 .anim-off .ri-sweep, .anim-off .confetti { display: none; }
+
+/* ============ Delen ============ */
+.quiz-card { position: relative; }
+.shared-flag { position: absolute; top: 10px; right: 10px; z-index: 2; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 99px; background: #8BBF77; color: #0B1A3F; font-size: 11.5px; font-weight: 800; }
+.owner-line.shared { color: #8BBF77; }
+.share-line { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+.share-modal { width: min(620px, 100%); }
+.share-list { display: grid; gap: 6px; margin: 14px 0; max-height: 50vh; overflow: auto; }
+.share-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); flex-wrap: wrap; }
+.seg-sm button { padding: 6px 10px; font-size: 13px; }

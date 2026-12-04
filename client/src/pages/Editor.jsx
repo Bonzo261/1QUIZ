@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, uploadFile } from '../api.js';
 import { Logo, Login, useAdminLogin, Icon, Themed, Media, OptionBadge, TYPE_LABELS, parseYouTube } from '../components/common.jsx';
-import { AdminTop } from './Admin.jsx';
+import { AdminTop, ShareDialog } from './Admin.jsx';
 import { navigate } from '../App.jsx';
 import { PRESETS, FONTS, resolveTheme, OPTION_COLORS, LETTERS } from '../theme.js';
 
@@ -31,7 +31,12 @@ function EditorInner({ id, user }) {
   const saveT = useRef(null);
   const latest = useRef(null);
 
-  useEffect(() => { api(`/api/quizzes/${id}`).then((q) => { setQuiz(q); latest.current = q; }).catch(() => navigate('/admin')); }, [id]);
+  useEffect(() => {
+    api(`/api/quizzes/${id}`).then((q) => {
+      if (q.access === 'host') return navigate('/admin'); // alleen hosten: niet bewerken
+      setQuiz(q); latest.current = q;
+    }).catch(() => navigate('/admin'));
+  }, [id]);
 
   const save = async () => {
     clearTimeout(saveT.current);
@@ -463,16 +468,28 @@ function SettingsTab({ quiz, update, user }) {
   const [users, setUsers] = useState([]);
   useEffect(() => { if (user?.role === 'admin') api('/api/users').then(setUsers).catch(() => {}); }, [user]);
   const set = (k, v) => update((q) => { q.settings = { ...q.settings, [k]: v }; });
+  const [sharing, setSharing] = useState(false);
+  const isOwner = quiz.access === 'owner';
   return (
     <div className="editor-body single">
       <section className="ed-main">
+        <div className="card form">
+          <h2>Delen</h2>
+          {isOwner ? (
+            <>
+              <p className="muted small">{quiz.shares?.length ? `Gedeeld met ${quiz.shares.length} ${quiz.shares.length === 1 ? 'quizmaster' : 'quizmasters'}.` : 'Nog met niemand gedeeld.'} Andere quizmasters kunnen deze quiz dan bewerken of alleen hosten.</p>
+              <div className="row"><button className="btn" onClick={() => setSharing(true)}><Icon name="share" size={15} /> Delen met quizmasters…</button></div>
+              {sharing && <ShareDialog quiz={quiz} onClose={() => setSharing(false)} onSaved={(shares) => { setSharing(false); update((q) => { q.shares = shares; }); }} />}
+            </>
+          ) : <p className="muted small">Deze quiz is met je gedeeld. Je mag hem bewerken en hosten; alleen de eigenaar of een beheerder kan hem verwijderen of het delen aanpassen.</p>}
+        </div>
         <div className="card form">
           <h2>Algemeen</h2>
           <label className="label">Omschrijving <span className="muted">(op het lobbyscherm)</span></label>
           <textarea className="input" rows={2} value={quiz.description || ''} onChange={(e) => update((q) => { q.description = e.target.value; })} />
           {user?.role === 'admin' && users.length > 0 && (
             <>
-              <label className="label">Eigenaar <span className="muted">(alleen de eigenaar en beheerders zien deze quiz)</span></label>
+              <label className="label">Eigenaar <span className="muted">(plus beheerders en de quizmasters met wie hij gedeeld is)</span></label>
               <select className="input" value={quiz.ownerId || ''} onChange={(e) => update((q) => { q.ownerId = e.target.value; })}>
                 {users.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.username})</option>)}
               </select>

@@ -153,6 +153,8 @@ export class Game {
       players: {}, answers: {}, timings: {}, revealed: {},
       startedAt: Date.now(),
       ownerId: user?.id || null,
+      // Wie dit spel mag besturen: de eigenaar van de quiz en iedereen met wie hij gedeeld is
+      allowed: [quiz.ownerId, ...(quiz.shares || []).map((s) => s.userId)].filter(Boolean),
     };
   }
 
@@ -457,7 +459,7 @@ export class Game {
 
   // Mag deze gebruiker dit spel besturen?
   canControl(user) {
-    return !!user && !!this.game && (user.role === 'admin' || this.game.ownerId === user.id);
+    return !!user && !!this.game && (user.role === 'admin' || this.game.ownerId === user.id || (this.game.allowed || []).includes(user.id));
   }
 
   hostViewFor(user) {

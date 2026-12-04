@@ -45,7 +45,22 @@ const requireAuth = (req, res, next) => {
 const requireAdmin = (req, res, next) => requireAuth(req, res, () =>
   req.user.role === 'admin' ? next() : res.status(403).json({ error: 'Alleen voor beheerders' }));
 const isAdmin = (user) => user?.role === 'admin';
-const canAccess = (user, quiz) => !!quiz && (isAdmin(user) || quiz.ownerId === user.id);
+// Toegang tot een quiz: 'owner' (of beheerder), 'edit' (gedeeld: bewerken en hosten), 'host' (gedeeld: alleen hosten)
+const accessOf = (user, quiz) => {
+  if (!quiz || !user) return null;
+  if (isAdmin(user) || quiz.ownerId === user.id) return 'owner';
+  const share = (quiz.shares || []).find((s) => s.userId === user.id);
+  return share ? (share.role === 'edit' ? 'edit' : 'host') : null;
+};
+const canAccess = (user, quiz) => !!accessOf(user, quiz);              // zien en hosten
+const canEdit = (user, quiz) => ['owner', 'edit'].includes(accessOf(user, quiz));
+const canManage = (user, quiz) => accessOf(user, quiz) === 'owner';    // verwijderen, delen, overdragen
+const cleanShares = (shares, ownerId) => {
+  const seen = new Set();
+  return (Array.isArray(shares) ? shares : [])
+    .filter((s) => s && auth.getUser(s.userId) && s.userId !== ownerId && !seen.has(s.userId) && seen.add(s.userId))
+    .map((s) => ({ userId: s.userId, role: s.role === 'edit' ? 'edit' : 'host' }));
+};
 
 // Eenvoudige rem op wachtwoord raden
 const attempts = new Map();
@@ -72,6 +87,10 @@ app.get('/api/users', requireAdmin, (req, res) => {
   const counts = {};
   for (const q of listQuizzes()) counts[q.ownerId] = (counts[q.ownerId] || 0) + 1;
   res.json(auth.listUsers().map((u) => ({ ...u, quizCount: counts[u.id] || 0 })));
+});
+// Namenlijst om quizzen mee te delen (voor iedere ingelogde gebruiker)
+app.get('/api/people', requireAuth, (req, res) => {
+  res.json(auth.listUsers().map(({ id, name, username, role }) => ({ id, name, username, role })));
 });
 app.post('/api/users', requireAdmin, (req, res) => {
   try { res.json(auth.createUser(req.body || {})); } catch (e) { res.status(400).json({ error: e.message }); }
@@ -118,8 +137,15 @@ app.get('/api/qr', async (req, res) => {
 app.get('/api/quizzes', requireAuth, (req, res) => {
   const names = Object.fromEntries(auth.listUsers().map((u) => [u.id, u.name]));
   res.json(listQuizzes()
-    .filter((q) => isAdmin(req.user) || q.ownerId === req.user.id)
-    .map((q) => ({ ...q, ownerName: names[q.ownerId] || 'Onbekend', mine: q.ownerId === req.user.id })));
+    .filter((q) => canAccess(req.user, q))
+    .map((q) => {
+      const share = q.shares.find((s) => s.userId === req.user.id);
+      return {
+        ...q, ownerName: names[q.ownerId] || 'Onbekend', mine: q.ownerId === req.user.id,
+        access: accessOf(req.user, q), sharedRole: q.ownerId !== req.user.id && share ? share.role : null,
+        shares: q.shares.filter((x) => names[x.userId]).map((x) => ({ ...x, name: names[x.userId] })),
+      };
+    }));
 });
 
 app.post('/api/quizzes', requireAuth, (req, res) => {
@@ -128,36 +154,53 @@ app.post('/api/quizzes', requireAuth, (req, res) => {
 
 app.get('/api/quizzes/:id', requireAuth, (req, res) => {
   const q = getQuiz(req.params.id);
-  canAccess(req.user, q) ? res.json(q) : res.status(404).json({ error: 'Quiz niet gevonden' });
+  canAccess(req.user, q) ? res.json({ ...q, access: accessOf(req.user, q) }) : res.status(404).json({ error: 'Quiz niet gevonden' });
 });
 
 app.put('/api/quizzes/:id', requireAuth, (req, res) => {
   const existing = getQuiz(req.params.id);
   if (!canAccess(req.user, existing)) return res.status(404).json({ error: 'Quiz niet gevonden' });
+  if (!canEdit(req.user, existing)) return res.status(403).json({ error: 'Je mag deze quiz alleen hosten, niet bewerken.' });
   const quiz = { ...req.body, id: req.params.id };
-  // Alleen een beheerder mag de eigenaar wijzigen
+  delete quiz.access;
+  // Alleen een beheerder mag de eigenaar wijzigen; delen alleen door eigenaar of beheerder
   quiz.ownerId = isAdmin(req.user) && req.body?.ownerId && auth.getUser(req.body.ownerId) ? req.body.ownerId : existing.ownerId;
+  quiz.shares = cleanShares(existing.shares, quiz.ownerId); // delen gaat via /shares
   if (!Array.isArray(quiz.rounds)) return res.status(400).json({ error: 'Ongeldige quiz' });
   res.json(saveQuiz(quiz));
 });
 
+// Delen met andere quizmasters
+app.put('/api/quizzes/:id/shares', requireAuth, (req, res) => {
+  const q = getQuiz(req.params.id);
+  if (!canAccess(req.user, q)) return res.status(404).json({ error: 'Quiz niet gevonden' });
+  if (!canManage(req.user, q)) return res.status(403).json({ error: 'Alleen de eigenaar of een beheerder kan delen.' });
+  q.shares = cleanShares(req.body?.shares, q.ownerId);
+  saveQuiz(q);
+  res.json({ ok: true, shares: q.shares });
+});
+
 app.delete('/api/quizzes/:id', requireAuth, (req, res) => {
-  if (!canAccess(req.user, getQuiz(req.params.id))) return res.status(404).json({ error: 'Quiz niet gevonden' });
+  const dq = getQuiz(req.params.id);
+  if (!canAccess(req.user, dq)) return res.status(404).json({ error: 'Quiz niet gevonden' });
+  if (!canManage(req.user, dq)) return res.status(403).json({ error: 'Alleen de eigenaar of een beheerder kan deze quiz verwijderen.' });
   deleteQuiz(req.params.id); res.json({ ok: true });
 });
 
 app.post('/api/quizzes/:id/duplicate', requireAuth, (req, res) => {
   const q = getQuiz(req.params.id);
   if (!canAccess(req.user, q)) return res.status(404).json({ error: 'Quiz niet gevonden' });
-  res.json(saveQuiz({ ...cloneQuiz(q), ownerId: req.user.id }));
+  if (!canEdit(req.user, q)) return res.status(403).json({ error: 'Je mag deze quiz alleen hosten.' });
+  res.json(saveQuiz({ ...cloneQuiz(q), ownerId: req.user.id, shares: [] }));
 });
 
 // Export als zip met alle media
 app.get('/api/quizzes/:id/export', requireAuth, (req, res) => {
   const q = getQuiz(req.params.id);
-  if (!canAccess(req.user, q)) return res.status(404).end();
+  if (!canEdit(req.user, q)) return res.status(404).end();
   const zip = new AdmZip();
-  zip.addFile('quiz.json', Buffer.from(JSON.stringify(q, null, 2)));
+  const { ownerId, shares, ...portable } = q;
+  zip.addFile('quiz.json', Buffer.from(JSON.stringify(portable, null, 2)));
   for (const f of mediaRefs(q)) {
     const p = path.join(MEDIA_DIR, f);
     if (fs.existsSync(p)) zip.addLocalFile(p, 'media');
@@ -197,7 +240,7 @@ app.post('/api/import', requireAuth, multer({ storage: multer.memoryStorage(), l
       }
     }
     if (!Array.isArray(quiz.rounds)) return res.status(400).json({ error: 'Ongeldig quizbestand' });
-    res.json(saveQuiz({ ...cloneQuiz(quiz, quiz.title), ownerId: req.user.id }));
+    res.json(saveQuiz({ ...cloneQuiz(quiz, quiz.title), ownerId: req.user.id, shares: [] }));
   } catch (e) {
     res.status(400).json({ error: 'Kon het bestand niet lezen: ' + e.message });
   }
