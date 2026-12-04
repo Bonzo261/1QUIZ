@@ -200,16 +200,16 @@ export function Logo({ size = 'md', className = '', pulse = false }) {
   const clip = 'q' + useId().replace(/:/g, '');
   const navy = { stroke: 'var(--logo-text, #0B3780)' };
   return (
-    <svg className={`logo logo-${size} ${pulse ? 'pulse' : ''} ${className}`} viewBox="60 370 1022 480" role="img" aria-label="1QUIZ">
-      <defs><clipPath id={clip}><rect x="180" y="408" width="288" height="288" /></clipPath></defs>
+    <svg className={`logo logo-${size} ${pulse ? 'pulse' : ''} ${className}`} viewBox="60 370 990 480" role="img" aria-label="1QUIZ">
+      <defs><clipPath id={clip}><rect x="180" y="408" width="258" height="288" /></clipPath></defs>
       <path fill="#8BBF77" stroke="#8BBF77" strokeWidth="10" strokeLinejoin="round" d="M155 698 H205 V420 L180 395 L73 502 L98.5 527.5 L155 471 Z" />
-      <g fill="none" strokeWidth="58" strokeLinejoin="round" style={navy}>
-        <path clipPath={`url(#${clip})`} d="M468 412 L256 552 L468 692" />
-        <path d="M439 806 L505 740" strokeLinecap="round" />
+      <g fill="none" strokeWidth="60" strokeLinejoin="round" style={navy}>
+        <path clipPath={`url(#${clip})`} d="M412 400 L262 552 L412 704" />
+        <path d="M409 806 L475 740" strokeLinecap="round" />
       </g>
       <g style={{ fill: 'var(--logo-text, #0B3780)' }}>
-        <rect x="410" y="408" width="58" height="398" />
-        <g transform="translate(-12 0)">
+        <rect x="380" y="408" width="58" height="398" />
+        <g transform="translate(-42 0)">
           <path d="M530 408 H588 V585 Q588 648 645 648 Q702 648 702 585 V408 H760 V585 Q760 701 645 701 Q530 701 530 585 Z" />
           <rect x="792" y="408" width="58" height="288" />
           <path d="M882 408 H1082 V458 L950 646 H1084 V696 H880 V646 L1012 458 H882 Z" />
