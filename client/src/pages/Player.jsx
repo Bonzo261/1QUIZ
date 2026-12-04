@@ -3,33 +3,57 @@ import { useGameState, emit, getSocket } from '../api.js';
 import { Logo, Themed, Countdown, Media, OptionBadge, correctText, answerText, Standings, fmt, TYPE_LABELS } from '../components/common.jsx';
 import { OPTION_COLORS, LETTERS } from '../theme.js';
 
-const TOKEN_KEY = 'quiz-player-token';
-const loadToken = (gid) => { try { return JSON.parse(localStorage.getItem(TOKEN_KEY) || '{}'); } catch { return {}; } };
+const TOKENS_KEY = 'quiz-player-tokens'; // { SPELCODE: token }
+const LAST_KEY = 'quiz-player-last';
+const ls = {
+  get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+const urlCode = () => (new URLSearchParams(location.search).get('c') || '').toUpperCase();
+function setUrlCode(code) {
+  const u = new URL(location.href);
+  if (code) u.searchParams.set('c', code); else u.searchParams.delete('c');
+  history.replaceState({}, '', u);
+}
+
+function hello(code) {
+  const tokens = ls.get(TOKENS_KEY, {});
+  getSocket().emit('player:hello', { code, token: code ? tokens[code] : undefined });
+}
 
 export default function Player() {
-  const [pid, setPid] = useState(null);
-  const { state, connected, now } = useGameState((s) => {
-    const saved = loadToken();
-    s.emit('player:hello', { token: saved.token }, (r) => setPid(r?.pid || null));
-  });
+  const [ended, setEnded] = useState(null);
+  const { state, connected, now } = useGameState(() => hello(urlCode() || ls.get(LAST_KEY, '')));
 
   useEffect(() => {
     const s = getSocket();
-    const onKick = () => { setPid(null); try { localStorage.removeItem(TOKEN_KEY); } catch {} };
+    const onKick = () => {
+      const tokens = ls.get(TOKENS_KEY, {}); delete tokens[urlCode()]; ls.set(TOKENS_KEY, tokens);
+      hello(urlCode());
+    };
+    const onEnded = ({ title }) => { setEnded(title); setUrlCode(''); ls.set(LAST_KEY, ''); };
     s.on('kicked', onKick);
-    return () => s.off('kicked', onKick);
+    s.on('ended', onEnded);
+    return () => { s.off('kicked', onKick); s.off('ended', onEnded); };
   }, []);
 
-  // Nieuw spel gestart: oude sessie vergeten
-  useEffect(() => { if (state && (!state.active || (state.me === null && pid))) setPid(null); }, [state, pid]);
+  // Code in de adresbalk bijhouden, zodat herladen in hetzelfde spel uitkomt
+  useEffect(() => {
+    if (state?.active && state.code) { setUrlCode(state.code); ls.set(LAST_KEY, state.code); setEnded(null); }
+  }, [state?.active, state?.code]);
+
+  // Precies één spel bezig en nog geen code? Dan meteen dat spel kiezen.
+  useEffect(() => {
+    if (state && !state.active && !ended && state.games?.length === 1 && !urlCode()) hello(state.games[0].code);
+  }, [state, ended]);
 
   if (!state) return <Splash text="Verbinden…" />;
-  if (!state.active) return <Splash text="Er is nog geen quiz gestart." sub="Houd dit scherm open; je kunt meedoen zodra de quizmaster de quiz opent." pulse />;
+  if (!state.active) return <PickGame games={state.games || []} ended={ended} />;
 
   return (
     <Themed theme={state.quiz.theme} className="player">
       {!connected && <div className="offline-banner">Verbinding verbroken, opnieuw verbinden…</div>}
-      {!state.me ? <Join state={state} onJoined={setPid} /> : <Play state={state} now={now} />}
+      {!state.me ? <Join state={state} /> : <Play state={state} now={now} />}
     </Themed>
   );
 }
@@ -46,7 +70,55 @@ function Splash({ text, sub, pulse }) {
   );
 }
 
-function Join({ state, onJoined }) {
+// Spelcode invoeren of een lopend spel kiezen
+function PickGame({ games, ended }) {
+  const [code, setCode] = useState(urlCode());
+  const [err, setErr] = useState('');
+  const go = (c) => {
+    c = String(c || '').trim().toUpperCase();
+    if (!c) return;
+    if (!games.some((g) => g.code === c)) return setErr('Deze spelcode bestaat niet. Kijk nog eens op het grote scherm.');
+    setErr(''); setUrlCode(c); hello(c);
+  };
+  return (
+    <Themed theme={{ preset: '1quiz' }} className="player">
+      <div className="player-center">
+        <Logo size="lg" pulse={!games.length} />
+        {ended && <p className="ended-note">De quiz “{ended}” is afgelopen. Bedankt voor het meedoen!</p>}
+        {games.length ? (
+          <>
+            <h2 className="h-title">Doe mee met een quiz</h2>
+            <form className="join-card card" onSubmit={(e) => { e.preventDefault(); go(code); }}>
+              <label className="label">Spelcode</label>
+              <input className="input input-lg code-input" maxLength={4} value={code} autoCapitalize="characters" autoComplete="off"
+                onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="ABCD" />
+              {err && <div className="error">{err}</div>}
+              <button className="btn btn-primary btn-lg btn-block" disabled={code.length < 4}>Verder</button>
+            </form>
+            {games.length > 1 && (
+              <div className="game-pick">
+                <div className="eyebrow">Of kies een quiz</div>
+                {games.map((g) => (
+                  <button key={g.code} className="game-pick-item card" onClick={() => go(g.code)}>
+                    <span><strong>{g.title}</strong><small>{g.ownerName ? `door ${g.ownerName} · ` : ''}{g.playerCount} binnen</small></span>
+                    <code>{g.code}</code>
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <h2 className="h-title">Er is nog geen quiz gestart.</h2>
+            <p className="muted">Houd dit scherm open; je kunt meedoen zodra de quizmaster de quiz opent.</p>
+          </>
+        )}
+      </div>
+    </Themed>
+  );
+}
+
+function Join({ state }) {
   const [name, setName] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -54,11 +126,10 @@ function Join({ state, onJoined }) {
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true); setErr('');
-    const r = await emit('player:join', { name });
+    const r = await emit('player:join', { name, code: state.code });
     setBusy(false);
     if (r.error) return setErr(r.error);
-    try { localStorage.setItem(TOKEN_KEY, JSON.stringify({ token: r.token, gameId: state.gameId })); } catch {}
-    onJoined(r.pid);
+    const tokens = ls.get(TOKENS_KEY, {}); tokens[r.code] = r.token; ls.set(TOKENS_KEY, tokens);
   };
   return (
     <div className="player-center">
@@ -69,7 +140,8 @@ function Join({ state, onJoined }) {
         {err && <div className="error">{err}</div>}
         <button className="btn btn-primary btn-lg btn-block" disabled={busy || !name.trim()}>Meedoen</button>
       </form>
-      <p className="muted small">{state.playerCount} {state.playerCount === 1 ? (team ? 'team' : 'speler') : (team ? 'teams' : 'spelers')} binnen</p>
+      <p className="muted small">Spelcode <b>{state.code}</b> · {state.playerCount} {state.playerCount === 1 ? (team ? 'team' : 'speler') : (team ? 'teams' : 'spelers')} binnen</p>
+      <button className="btn btn-ghost btn-sm" onClick={() => { setUrlCode(''); ls.set(LAST_KEY, ''); getSocket().emit('player:hello', {}); }}>Andere quiz kiezen</button>
     </div>
   );
 }
