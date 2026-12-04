@@ -14,7 +14,7 @@ import {
   deleteQuiz, mediaRefs, cloneQuiz, assignOwnerless, transferQuizzes,
 } from './store.js';
 import * as auth from './auth.js';
-import { GameManager } from './game.js';
+import { GameHub } from './game.js';
 import { seedDemo } from './seed.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -31,7 +31,7 @@ const app = express();
 app.set('trust proxy', true); // achter een reverse proxy (bijv. Plesk/Apache)
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 1e6 });
-const game = new GameManager(io);
+const hub = new GameHub(io);
 
 app.use(express.json({ limit: '5mb' }));
 
@@ -103,7 +103,7 @@ function lanAddresses() {
 }
 
 app.get('/api/info', (req, res) => {
-  res.json({ publicUrl: process.env.PUBLIC_URL || null, lan: lanAddresses(), active: !!game.game });
+  res.json({ publicUrl: process.env.PUBLIC_URL || null, lan: lanAddresses(), active: hub.games.size > 0 });
 });
 
 app.get('/api/qr', async (req, res) => {
@@ -220,63 +220,94 @@ if (fs.existsSync(DIST)) {
 }
 
 // ---------- realtime ----------
+// Elke socket hoort bij hooguit één spel (socket.data.code).
 io.on('connection', (socket) => {
   socket.data.role = null;
+  socket.data.code = null;
+  const current = () => hub.get(socket.data.code);
 
-  socket.on('screen:hello', () => {
+  socket.on('screen:hello', ({ code } = {}, ack) => {
     socket.data.role = 'screen';
-    socket.join('screen');
-    socket.emit('state', game.screenView());
+    const g = hub.get(code);
+    socket.data.code = g?.code || null;
+    socket.emit('state', g ? g.screenView() : hub.idleState(socket));
+    ack?.({ code: socket.data.code });
   });
 
-  socket.on('player:hello', ({ token } = {}, ack) => {
+  socket.on('player:hello', ({ code, token } = {}, ack) => {
     socket.data.role = 'player';
-    if (token && game.game) {
-      const p = Object.values(game.game.players).find((x) => x.token === token);
-      if (p) { socket.data.pid = p.id; game.setConnected(p.id, true); }
+    socket.data.pid = null;
+    const g = hub.get(code);
+    socket.data.code = g?.code || null;
+    if (g && token) {
+      const p = Object.values(g.game.players).find((x) => x.token === token);
+      if (p) { socket.data.pid = p.id; g.setConnected(p.id, true); }
     }
-    socket.emit('state', game.playerView(socket.data.pid));
-    ack?.({ pid: socket.data.pid || null });
+    socket.emit('state', g ? g.playerView(socket.data.pid) : hub.idleState(socket));
+    ack?.({ code: socket.data.code, pid: socket.data.pid });
   });
 
-  socket.on('player:join', ({ name } = {}, ack) => {
+  socket.on('player:join', ({ name, code } = {}, ack) => {
     socket.data.role = 'player';
-    const r = game.join(name);
+    const g = hub.get(code || socket.data.code);
+    if (!g) return ack?.({ error: 'Deze spelcode bestaat niet (meer). Controleer de code op het grote scherm.' });
+    const r = g.join(name);
     if (r.error) return ack?.({ error: r.error });
+    socket.data.code = g.code;
     socket.data.pid = r.player.id;
-    game.setConnected(r.player.id, true);
-    ack?.({ token: r.player.token, pid: r.player.id });
-    socket.emit('state', game.playerView(r.player.id));
+    g.setConnected(r.player.id, true);
+    ack?.({ token: r.player.token, pid: r.player.id, code: g.code });
+    socket.emit('state', g.playerView(r.player.id));
+    hub.broadcastList();
   });
 
-  socket.on('player:answer', ({ value } = {}, ack) => ack?.({ ok: game.answer(socket.data.pid, value) }));
-  socket.on('player:joker', (_, ack) => ack?.({ ok: game.joker(socket.data.pid) }));
-  socket.on('player:leave', () => {
-    if (socket.data.pid) game.kick(socket.data.pid);
-  });
+  socket.on('player:answer', ({ value } = {}, ack) => ack?.({ ok: !!current()?.answer(socket.data.pid, value) }));
+  socket.on('player:joker', (_, ack) => ack?.({ ok: !!current()?.joker(socket.data.pid) }));
 
-  socket.on('host:hello', ({ token } = {}, ack) => {
+  // Quizmaster: zonder code krijg je het overzicht, met code bestuur je dat spel
+  const hostUser = () => (socket.data.role === 'host' ? auth.getUser(socket.data.uid) : null);
+  const watch = (user, code) => {
+    const g = hub.get(code);
+    if (g && g.canControl(user)) {
+      socket.data.code = g.code;
+      socket.emit('state', g.hostViewFor(user));
+      return g.code;
+    }
+    socket.data.code = null;
+    socket.emit('state', hub.idleState(socket));
+    return null;
+  };
+
+  socket.on('host:hello', ({ token, code } = {}, ack) => {
     const user = auth.userFromToken(token);
     if (!user) return ack?.({ error: 'Niet ingelogd' });
     socket.data.role = 'host';
     socket.data.uid = user.id;
-    ack?.({ ok: true, user: auth.publicUser(user) });
-    socket.emit('state', game.hostViewFor(user));
+    const watching = watch(user, code);
+    ack?.({ ok: true, user: auth.publicUser(user), code: watching });
+  });
+
+  socket.on('host:watch', ({ code } = {}, ack) => {
+    const user = hostUser();
+    if (!user) return ack?.({ error: 'Niet ingelogd' });
+    ack?.({ code: watch(user, code) });
   });
 
   socket.on('host:cmd', (cmd = {}, ack) => {
-    const user = socket.data.role === 'host' && auth.getUser(socket.data.uid);
+    const user = hostUser();
     if (!user) return ack?.({ error: 'Niet ingelogd' });
-    if (!game.canControl(user)) return ack?.({ error: 'Er loopt al een quiz van een andere quizmaster.' });
     try {
+      if (cmd.action === 'create') {
+        const quiz = getQuiz(cmd.quizId);
+        if (!canAccess(user, quiz)) return ack?.({ error: 'Quiz niet gevonden' });
+        const g = hub.create(quiz, cmd.mode || quiz.settings?.defaultMode, user);
+        return ack?.({ ok: true, code: watch(user, g.code) });
+      }
+      const game = current();
+      if (!game) return ack?.({ error: 'Dit spel bestaat niet meer' });
+      if (!game.canControl(user)) return ack?.({ error: 'Je mag dit spel niet besturen' });
       switch (cmd.action) {
-        case 'create': {
-          const quiz = getQuiz(cmd.quizId);
-          if (!canAccess(user, quiz)) return ack?.({ error: 'Quiz niet gevonden' });
-          game.create(quiz, cmd.mode || quiz.settings?.defaultMode, user);
-          break;
-        }
-        case 'end': game.end(); break;
+        case 'end': game.end(); socket.emit('state', hub.idleState(socket)); break;
         case 'restart': game.restart(); break;
         case 'next': game.next(); break;
         case 'lock': game.lock(); break;
@@ -287,10 +318,14 @@ io.on('connection', (socket) => {
         case 'kick': game.kick(cmd.pid); break;
         case 'rename': game.rename(cmd.pid, cmd.name); break;
         case 'mode': game.setMode(cmd.mode); break;
-        case 'media': io.to('screen').emit('media', { action: cmd.media, at: Date.now() }); break;
+        case 'media':
+          for (const s of io.sockets.sockets.values()) {
+            if (s.data.role === 'screen' && s.data.code === game.code) s.emit('media', { action: cmd.media, at: Date.now() });
+          }
+          break;
         case 'reloadQuiz': {
           // Wijzigingen uit de editor doorvoeren in het lopende spel
-          const quiz = game.game && getQuiz(game.game.quiz.id);
+          const quiz = getQuiz(game.game.quiz.id);
           if (quiz) { game.game.quiz = quiz; game.update(); }
           break;
         }
@@ -304,10 +339,11 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
-    if (socket.data.role === 'player' && socket.data.pid) {
+    const g = current();
+    if (g && socket.data.role === 'player' && socket.data.pid) {
       const pid = socket.data.pid;
-      const still = [...io.sockets.sockets.values()].some((s) => s !== socket && s.data.pid === pid);
-      if (!still) game.setConnected(pid, false);
+      const still = [...io.sockets.sockets.values()].some((s) => s !== socket && s.data.code === g.code && s.data.pid === pid);
+      if (!still) g.setConnected(pid, false);
     }
   });
 });

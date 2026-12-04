@@ -4,17 +4,28 @@ import { Logo, Themed, Countdown, Media, Standings, correctText, fmt, TYPE_LABEL
 import { OPTION_COLORS, LETTERS } from '../theme.js';
 
 // Beamerscherm: groot, leesbaar, met media en standen.
+const pathCode = () => (location.pathname.split('/')[2] || '').toUpperCase();
+const goScreen = (code) => { history.replaceState({}, '', code ? `/screen/${code}` : '/screen'); getSocket().emit('screen:hello', { code }); };
+
 export default function Screen() {
-  const { state, connected, now } = useGameState((s) => s.emit('screen:hello'));
+  const { state, connected, now } = useGameState((s) => s.emit('screen:hello', { code: pathCode() }));
   const [armed, setArmed] = useState(false);
   const mediaRef = useRef(null);
 
   useEffect(() => {
     const s = getSocket();
     const on = ({ action }) => mediaRef.current?.[action]?.();
+    const onEnded = () => goScreen('');
     s.on('media', on);
-    return () => s.off('media', on);
+    s.on('ended', onEnded);
+    return () => { s.off('media', on); s.off('ended', onEnded); };
   }, []);
+
+  // Eén spel bezig en nog niets gekozen? Dan dat spel tonen.
+  useEffect(() => {
+    if (state && !state.active && state.games?.length === 1 && !pathCode()) goScreen(state.games[0].code);
+    if (state?.active && state.code && pathCode() !== state.code) history.replaceState({}, '', `/screen/${state.code}`);
+  }, [state]);
 
   const goFull = () => { setArmed(true); document.documentElement.requestFullscreen?.().catch(() => {}); };
 
@@ -31,12 +42,29 @@ export default function Screen() {
         </button>
       )}
       {!connected && <div className="offline-banner">Verbinding met de server verbroken…</div>}
-      {!state.active ? <Idle /> : <Stage state={state} now={now} mediaRef={mediaRef} armed={armed} />}
+      {!state.active ? <Idle games={state.games || []} /> : <Stage state={state} now={now} mediaRef={mediaRef} armed={armed} />}
     </Themed>
   );
 }
 
-function Idle() {
+function Idle({ games }) {
+  if (games.length > 1) {
+    return (
+      <div className="sc-center">
+        <Logo size="lg" />
+        <h1 className="sc-title">Welke quiz komt op dit scherm?</h1>
+        <div className="sc-pick">
+          {games.map((g) => (
+            <button key={g.code} className="sc-pick-item" onClick={() => goScreen(g.code)}>
+              <strong>{g.title}</strong>
+              <span>{g.ownerName ? `door ${g.ownerName} · ` : ''}{g.playerCount} binnen</span>
+              <code>{g.code}</code>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="sc-center">
       <Logo size="xl" pulse />
@@ -69,7 +97,7 @@ function TopBar({ state }) {
         <span>{state.quiz.title}</span>
       </div>
       {inQ && <div className="sc-progress">Ronde {state.r + 1} · Vraag {state.q + 1}/{state.round?.questionCount}</div>}
-      <div className="sc-players"><span className="dot" /> {state.playerCount} {state.mode === 'team' ? 'teams' : 'spelers'}</div>
+      <div className="sc-players">{state.phase !== 'lobby' && <span className="sc-code">Code <b>{state.code}</b></span>}<span className="dot" /> {state.playerCount} {state.mode === 'team' ? 'teams' : 'spelers'}</div>
     </header>
   );
 }
@@ -87,7 +115,8 @@ function useJoinUrl() {
 }
 
 function Lobby({ state }) {
-  const url = useJoinUrl();
+  const base = useJoinUrl();
+  const url = `${base.replace(/\/$/, '')}/?c=${state.code}`;
   const team = state.mode === 'team';
   return (
     <div className="sc-lobby">
@@ -97,9 +126,10 @@ function Lobby({ state }) {
         {state.quiz.description && <p className="sc-sub">{state.quiz.description}</p>}
         <div className="join-steps">
           <div><b>1</b> Scan de QR-code of ga naar</div>
-          <div className="join-url">{url.replace(/^https?:\/\//, '')}</div>
-          {/^https?:\/\/(localhost|127\.)/.test(url) && <div className="sc-warn">Let op: dit adres werkt niet op telefoons. Open het beamerscherm via het netwerkadres van deze computer, of stel PUBLIC_URL in.</div>}
-          <div><b>2</b> Vul je {team ? 'teamnaam' : 'naam'} in en wacht op de start</div>
+          <div className="join-url">{base.replace(/^https?:\/\//, '').replace(/\/$/, '')}</div>
+          <div><b>2</b> Vul de spelcode in: <span className="join-code">{state.code}</span></div>
+          {/^https?:\/\/(localhost|127\.)/.test(base) && <div className="sc-warn">Let op: dit adres werkt niet op telefoons. Open het beamerscherm via het netwerkadres van deze computer, of stel PUBLIC_URL in.</div>}
+          <div><b>3</b> Vul je {team ? 'teamnaam' : 'naam'} in en wacht op de start</div>
         </div>
       </div>
       <div className="qr-card"><img src={`/api/qr?url=${encodeURIComponent(url)}`} alt="QR-code" /></div>

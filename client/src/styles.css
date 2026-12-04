@@ -540,3 +540,27 @@ textarea.input { resize: vertical; }
 .modal-actions { justify-content: flex-end; margin-top: 20px; }
 .account-form { width: 100%; }
 .success { margin-top: 12px; color: #86efac; background: rgba(34,197,94,.12); border: 1px solid rgba(34,197,94,.3); padding: 8px 12px; border-radius: 10px; font-size: 14px; }
+
+/* ============ Meerdere spellen ============ */
+.join-code { font-family: ui-monospace, monospace; font-weight: 800; letter-spacing: .12em; color: var(--primary); background: var(--surface); border: 1px solid var(--border); padding: .1em .5em; border-radius: .3em; }
+.sc-code { margin-right: 1.2em; color: var(--muted); }
+.sc-code b { font-family: ui-monospace, monospace; color: var(--text); letter-spacing: .1em; }
+.sc-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(16em, 1fr)); gap: 1em; width: min(60em, 100%); margin-top: 1em; }
+.sc-pick-item { display: grid; gap: .3em; text-align: left; padding: 1.2em 1.4em; border-radius: 1em; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 1em; }
+.sc-pick-item:hover { border-color: var(--primary); }
+.sc-pick-item strong { font-size: 1.3em; }
+.sc-pick-item span { color: var(--muted); }
+.sc-pick-item code, .game-pick-item code { font-size: 1.1em; font-weight: 800; letter-spacing: .12em; color: var(--primary); background: none; padding: 0; }
+.code-input { text-align: center; font-family: ui-monospace, monospace; font-size: 30px; font-weight: 800; letter-spacing: .3em; text-transform: uppercase; }
+.game-pick { width: 100%; display: grid; gap: 8px; margin-top: 8px; }
+.game-pick-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; color: var(--text); }
+.game-pick-item span { display: grid; }
+.game-pick-item small { color: var(--muted); }
+.ended-note { padding: 10px 14px; border-radius: 12px; background: var(--primary-soft); font-weight: 600; margin: 0; }
+.running-list { display: grid; gap: 8px; width: 100%; }
+.running-item { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface); }
+.running-item > span { flex: 1; display: grid; }
+.running-item small { color: var(--muted); }
+.running-item code { font-weight: 800; letter-spacing: .12em; color: var(--primary); background: none; }
+.host-code { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.host-code b { font-family: ui-monospace, monospace; letter-spacing: .12em; color: var(--primary); font-size: 15px; }

@@ -1,4 +1,4 @@
-// Live spelverloop: één actief spel tegelijk, aangestuurd door de quizmaster.
+// Live spelverloop. Er kunnen meerdere spellen tegelijk lopen, elk met een eigen spelcode.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -6,30 +6,128 @@ import { DATA_DIR, newId } from './store.js';
 import { getUser } from './auth.js';
 import { questionResults, standings, parseNumber } from './scoring.js';
 
-const GAME_FILE = path.join(DATA_DIR, 'game.json');
+const GAMES_FILE = path.join(DATA_DIR, 'games.json');
+const OLD_GAME_FILE = path.join(DATA_DIR, 'game.json');
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 // Fasen: lobby → roundIntro → question → locked → reveal → … → roundEnd → … → final
-export class GameManager {
+// Alle lopende spellen
+export class GameHub {
   constructor(io) {
     this.io = io;
-    this.game = null;
-    this.timer = null;
-    try {
-      this.game = JSON.parse(fs.readFileSync(GAME_FILE, 'utf8'));
-      for (const p of Object.values(this.game.players)) p.connected = false;
-      this.armTimer();
-    } catch { this.game = null; }
+    this.games = new Map();
+    let saved = [];
+    try { saved = JSON.parse(fs.readFileSync(GAMES_FILE, 'utf8')); } catch {}
+    try { // overstap vanaf de versie met één spel
+      const old = JSON.parse(fs.readFileSync(OLD_GAME_FILE, 'utf8'));
+      if (old) saved.push(old);
+      fs.rmSync(OLD_GAME_FILE, { force: true });
+    } catch {}
+    for (const state of saved) {
+      if (!state?.quiz) continue;
+      state.code ||= this.newCode();
+      for (const p of Object.values(state.players)) p.connected = false;
+      const g = new Game(this, state);
+      this.games.set(state.code, g);
+      g.armTimer();
+    }
+    // Vergeten spellen opruimen: na 12 uur zonder activiteit
+    setInterval(() => {
+      for (const g of [...this.games.values()]) {
+        if (Date.now() - (g.game.lastActivity || g.game.startedAt) > 12 * 3600e3) this.remove(g);
+      }
+    }, 10 * 60e3).unref();
+  }
+
+  newCode() {
+    let code;
+    do code = Array.from(crypto.randomBytes(4), (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
+    while (this.games.has(code));
+    return code;
+  }
+
+  get(code) { return this.games.get(String(code || '').trim().toUpperCase()) || null; }
+
+  create(quiz, mode, user) {
+    const g = new Game(this, null);
+    g.create(quiz, mode, user, this.newCode());
+    this.games.set(g.code, g);
+    this.persist();
+    this.broadcastList();
+    g.update();
+    return g;
+  }
+
+  remove(g) {
+    clearTimeout(g.timer);
+    this.games.delete(g.code);
+    for (const s of this.io.sockets.sockets.values()) {
+      if (s.data.code !== g.code) continue;
+      s.data.code = null;
+      if (s.data.role === 'player') s.data.pid = null;
+      s.emit('ended', { code: g.code, title: g.game.quiz.title });
+    }
+    g.game = null;
+    this.persist();
+    this.broadcastList();
   }
 
   persist() {
     clearTimeout(this.saveT);
     this.saveT = setTimeout(() => {
       try {
-        if (this.game) fs.writeFileSync(GAME_FILE, JSON.stringify(this.game));
-        else fs.rmSync(GAME_FILE, { force: true });
-      } catch (e) { console.error('Opslaan spel mislukt', e); }
+        const data = [...this.games.values()].map((g) => g.game).filter(Boolean);
+        fs.writeFileSync(GAMES_FILE + '.tmp', JSON.stringify(data));
+        fs.renameSync(GAMES_FILE + '.tmp', GAMES_FILE);
+      } catch (e) { console.error('Opslaan spellen mislukt', e); }
     }, 200);
   }
+
+  // Lijst voor spelers en beamer (geen gevoelige gegevens)
+  publicList() {
+    return [...this.games.values()].map((g) => ({
+      code: g.code, title: g.game.quiz.title, theme: g.game.quiz.theme,
+      phase: g.game.phase, playerCount: Object.keys(g.game.players).length,
+      ownerName: getUser(g.game.ownerId)?.name || null, startedAt: g.game.startedAt,
+    })).sort((a, b) => b.startedAt - a.startedAt);
+  }
+
+  // Spellen die deze gebruiker mag besturen
+  listFor(user) {
+    return this.publicList()
+      .filter((x) => this.get(x.code).canControl(user))
+      .map((x) => ({ ...x, mine: this.get(x.code).game.ownerId === user.id }));
+  }
+
+  idleState(socket) {
+    const base = { active: false, serverNow: Date.now() };
+    if (socket.data.role === 'host') {
+      const u = getUser(socket.data.uid);
+      return { ...base, games: u ? this.listFor(u) : [] };
+    }
+    return { ...base, games: this.publicList() };
+  }
+
+  // Wie nog geen spel gekozen heeft, krijgt de actuele lijst
+  broadcastList() {
+    for (const s of this.io.sockets.sockets.values()) {
+      if (s.data.role && !s.data.code) s.emit('state', this.idleState(s));
+    }
+  }
+}
+
+// Eén lopend spel. Fasen: lobby → roundIntro → question → locked → reveal → … → roundEnd → … → final
+export class Game {
+  constructor(hub, state) {
+    this.hub = hub;
+    this.io = hub.io;
+    this.game = state;
+    this.timer = null;
+  }
+
+  get code() { return this.game?.code; }
+
+  persist() { this.hub.persist(); }
 
   // ---------- helpers ----------
   get round() { return this.game?.quiz.rounds[this.game.r]; }
@@ -43,10 +141,11 @@ export class GameManager {
   totalQuestions() { return this.game.quiz.rounds.reduce((n, r) => n + r.questions.length, 0); }
 
   // ---------- lifecycle ----------
-  create(quiz, mode, user) {
+  create(quiz, mode, user, code) {
     clearTimeout(this.timer);
     this.game = {
       id: newId(4),
+      code,
       quiz: JSON.parse(JSON.stringify(quiz)),
       mode: mode === 'team' ? 'team' : 'solo',
       phase: 'lobby', r: 0, q: 0,
@@ -55,14 +154,9 @@ export class GameManager {
       startedAt: Date.now(),
       ownerId: user?.id || null,
     };
-    this.update();
   }
 
-  end() {
-    clearTimeout(this.timer);
-    this.game = null;
-    this.update();
-  }
+  end() { this.hub.remove(this); }
 
   restart() {
     const g = this.game; if (!g) return;
@@ -227,7 +321,7 @@ export class GameManager {
     delete g.players[pid];
     for (const a of Object.values(g.answers)) delete a[pid];
     for (const s of this.io.sockets.sockets.values()) {
-      if (s.data.pid === pid) { s.data.pid = null; s.emit('kicked'); }
+      if (s.data.code === this.code && s.data.pid === pid) { s.data.pid = null; s.emit('kicked'); }
     }
     this.update();
   }
@@ -267,6 +361,7 @@ export class GameManager {
     return {
       active: true,
       gameId: g.id,
+      code: g.code,
       serverNow: Date.now(),
       quiz: { id: g.quiz.id, title: g.quiz.title, description: g.quiz.description, theme: g.quiz.theme, settings: g.quiz.settings },
       mode: g.mode,
@@ -360,9 +455,9 @@ export class GameManager {
     return v;
   }
 
-  // Mag deze gebruiker het lopende spel besturen?
+  // Mag deze gebruiker dit spel besturen?
   canControl(user) {
-    return !!user && (!this.game || user.role === 'admin' || this.game.ownerId === user.id);
+    return !!user && !!this.game && (user.role === 'admin' || this.game.ownerId === user.id);
   }
 
   hostViewFor(user) {
@@ -380,12 +475,14 @@ export class GameManager {
 
   // Alles naar alle clients sturen
   update() {
+    if (!this.game) return;
+    this.game.lastActivity = Date.now();
     this.persist();
-    const io = this.io;
-    let hv = null;
-    io.to('screen').emit('state', this.screenView());
-    for (const s of io.sockets.sockets.values()) {
-      if (s.data.role === 'player') s.emit('state', this.playerView(s.data.pid));
+    let hv = null, sv = null;
+    for (const s of this.io.sockets.sockets.values()) {
+      if (s.data.code !== this.code) continue;
+      if (s.data.role === 'screen') s.emit('state', (sv ||= this.screenView()));
+      else if (s.data.role === 'player') s.emit('state', this.playerView(s.data.pid));
       else if (s.data.role === 'host') {
         const u = getUser(s.data.uid);
         if (!u) continue;

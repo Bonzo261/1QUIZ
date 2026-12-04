@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react';
+import { getSocket } from '../api.js';
 import { api, useGameState, emit, getKey } from '../api.js';
 import { Logo, Login, useAdminLogin, Countdown, answerText, correctText, fmt, TYPE_LABELS, Icon, OptionBadge } from '../components/common.jsx';
 import { navigate } from '../App.jsx';
 import { resolveTheme } from '../theme.js';
 
 const cmd = (action, extra = {}) => emit('host:cmd', { action, ...extra });
+const pathCode = () => (location.pathname.split('/')[2] || '').toUpperCase();
+const setPath = (code) => history.replaceState({}, '', code ? `/host/${code}` : '/host');
+async function watch(code) { const r = await emit('host:watch', { code }); setPath(r.code); }
 
 export default function Host() {
   const [ok, onLogin, user] = useAdminLogin();
@@ -22,7 +26,13 @@ const NEXT_LABEL = {
 };
 
 function HostPanel({ user }) {
-  const { state, connected, now } = useGameState((s) => s.emit('host:hello', { token: getKey() }));
+  const { state, connected, now } = useGameState((s) => s.emit('host:hello', { token: getKey(), code: pathCode() }, (r) => setPath(r?.code)));
+  useEffect(() => {
+    const s = getSocket();
+    const onEnded = () => setPath('');
+    s.on('ended', onEnded);
+    return () => s.off('ended', onEnded);
+  }, []);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -40,12 +50,13 @@ function HostPanel({ user }) {
       <header className="admin-top">
         <div className="admin-brand"><Logo size="sm" /> <span className="admin-brand-sub">Quizmaster</span></div>
         <nav className="admin-nav">
-          <a className="btn btn-ghost" href="/screen" target="_blank" rel="noreferrer"><Icon name="screen" /> Beamerscherm openen</a>
+          {state?.active && <button className="btn btn-ghost" onClick={() => watch('')}><Icon name="back" /> Overzicht</button>}
+          <a className="btn btn-ghost" href={state?.code ? `/screen/${state.code}` : '/screen'} target="_blank" rel="noreferrer"><Icon name="screen" /> Beamerscherm openen</a>
           <button className="btn btn-ghost" onClick={() => navigate('/admin')}>Quizzen beheren</button>
         </nav>
         <span className={`conn ${connected ? 'on' : ''}`}>{connected ? 'Verbonden' : 'Offline'}</span>
       </header>
-      {!state.active ? <StartGame user={user} /> : state.blocked ? (
+      {!state.active ? <StartGame user={user} games={state.games || []} /> : state.blocked ? (
         <div className="admin-main narrow">
           <h1>Er loopt al een quiz</h1>
           <p className="muted"><b>{state.ownerName}</b> host op dit moment "{state.quiz.title}". Er kan één quiz tegelijk lopen. Zodra die klaar is, kun je hier je eigen quiz starten.</p>
@@ -55,7 +66,7 @@ function HostPanel({ user }) {
   );
 }
 
-function StartGame({ user }) {
+function StartGame({ user, games }) {
   const [quizzes, setQuizzes] = useState([]);
   const [sel, setSel] = useState('');
   const [mode, setMode] = useState('solo');
@@ -63,8 +74,23 @@ function StartGame({ user }) {
   useEffect(() => { const q = quizzes.find((x) => x.id === sel); if (q) api(`/api/quizzes/${q.id}`).then((f) => setMode(f.settings?.defaultMode || 'solo')); }, [sel, quizzes]);
   return (
     <div className="admin-main narrow">
-      <h1>Nieuwe quiz starten</h1>
-      <p className="muted">Kies een quiz. Spelers kunnen meteen meedoen via het beamerscherm.</p>
+      {games.length > 0 && (
+        <>
+          <h1>Lopende quizzen</h1>
+          <p className="muted">{user?.role === 'admin' ? 'Als beheerder kun je elke lopende quiz besturen.' : 'Ga verder met een quiz die je al gestart hebt.'}</p>
+          <div className="running-list">
+            {games.map((g) => (
+              <div key={g.code} className="running-item">
+                <code>{g.code}</code>
+                <span><strong>{g.title}</strong><small>{g.mine ? 'Jouw quiz' : `door ${g.ownerName}`} · {PHASE_NAMES[g.phase]} · {g.playerCount} spelers</small></span>
+                <button className="btn btn-primary btn-sm" onClick={() => watch(g.code)}>Besturen</button>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      <h1 style={games.length ? { marginTop: 24 } : undefined}>Nieuwe quiz starten</h1>
+      <p className="muted">Kies een quiz. Elke quiz krijgt een eigen spelcode en beamerscherm, dus meerdere quizzen kunnen tegelijk lopen.</p>
       <div className="quiz-pick">
         {quizzes.map((q) => {
           const t = resolveTheme(q.theme);
@@ -81,7 +107,7 @@ function StartGame({ user }) {
         <button className={mode === 'solo' ? 'on' : ''} onClick={() => setMode('solo')}>Individueel</button>
         <button className={mode === 'team' ? 'on' : ''} onClick={() => setMode('team')}>In teams</button>
       </div>
-      <button className="btn btn-primary btn-lg" disabled={!sel} onClick={() => cmd('create', { quizId: sel, mode })}>Open de lobby</button>
+      <button className="btn btn-primary btn-lg" disabled={!sel} onClick={async () => { const r = await cmd('create', { quizId: sel, mode }); if (r.code) setPath(r.code); }}>Open de lobby</button>
     </div>
   );
 }
@@ -103,6 +129,7 @@ function Control({ state, now, user }) {
       <aside className="host-outline card">
         <div className="outline-head">
           <strong>{state.quiz.title}</strong>
+          <span className="host-code">Spelcode <b>{state.code}</b></span>
           <small className="muted">{state.mode === 'team' ? 'Teams' : 'Individueel'}{state.ownerName && user && state.ownerName !== user.name ? ` · gestart door ${state.ownerName}` : ''}</small>
         </div>
         <button className={`ol-item ${phase === 'lobby' ? 'on' : ''}`} onClick={() => cmd('goto', { phase: 'lobby' })}>Lobby</button>

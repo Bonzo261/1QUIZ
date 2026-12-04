@@ -22,7 +22,7 @@ Er zijn twee rollen:
 - **Beheerder**: ziet, bewerkt en host alle quizzen, kan quizzen aan een andere quizmaster toewijzen en beheert de gebruikers (`/admin/users`).
 - **Quizmaster**: ziet, bewerkt en host alleen de eigen quizzen.
 
-Bij de eerste start wordt de beheerder `admin` aangemaakt met het wachtwoord uit `QUIZ_PASSWORD` (standaard `quizmaster`). Wijzig dat wachtwoord daarna via je naam rechtsboven. Quizzen van vóór de gebruikersaccounts worden automatisch van de beheerder. Er kan één quiz tegelijk live lopen; een quizmaster die wil starten terwijl een ander bezig is, ziet wie er host.
+Bij de eerste start wordt de beheerder `admin` aangemaakt met het wachtwoord uit `QUIZ_PASSWORD` (standaard `quizmaster`). Wijzig dat wachtwoord daarna via je naam rechtsboven. Quizzen van vóór de gebruikersaccounts worden automatisch van de beheerder. Meerdere quizzen kunnen tegelijk live lopen. Elke quiz krijgt een eigen spelcode van vier tekens, een eigen beamerscherm (`/screen/CODE`) en een eigen QR-code. Spelers doen mee via de QR-code of door de code in te vullen op de startpagina. De beheerder ziet en bestuurt alle lopende quizzen; een quiz die 12 uur niets doet, wordt automatisch opgeruimd.
 
 ## Starten met Docker (aanbevolen, cloud-VM of eigen laptop)
 
@@ -75,8 +75,8 @@ De server toont bij het opstarten de adressen waarop spelers kunnen meedoen.
 
 1. Ga naar `/admin`, log in met je account en maak of bewerk een quiz.
 2. Open `/host` op de laptop van de quizmaster en kies **Open de lobby**.
-3. Open `/screen` op de beamer en klik één keer (voor geluid en volledig scherm).
-4. Spelers scannen de QR-code en vullen hun naam in.
+3. Klik op **Beamerscherm openen** (of open `/screen/CODE` op de beamer) en klik één keer voor geluid en volledig scherm.
+4. Spelers scannen de QR-code (of vullen de spelcode in) en vullen hun naam in.
 5. Druk op **spatie** om door de quiz te gaan: ronde-intro, vraag, sluiten, antwoord, tussenstand, eindstand.
 
 ## Nieuwe versie op Docker Hub zetten
