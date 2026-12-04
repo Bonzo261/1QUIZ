@@ -1,5 +1,7 @@
-# 1CON Pubquiz
-FROM node:22-alpine AS build
+# 1QUIZ
+# De bouwstap draait altijd op het platform van de bouwmachine (geen emulatie nodig):
+# de frontend en de afhankelijkheden zijn puur JavaScript en dus voor elk platform gelijk.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
