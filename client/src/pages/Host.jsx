@@ -173,7 +173,7 @@ function Control({ state, now, user }) {
               <div className="host-q-meta">
                 <span className="tag">{TYPE_LABELS[q.type]}</span>
                 <span className="tag">{q.points} pnt</span>
-                {q.media?.url && <span className="tag">{q.media.type === 'audio' ? '🎵 audio' : q.media.type === 'video' ? '🎬 video' : '🖼️ afbeelding'}</span>}
+                {q.media?.url && <span className="tag">{q.media.type === 'audio' ? '🎵 audio' : q.media.type === 'video' ? '🎬 video' : q.media.type === 'youtube' ? (q.media.hideVideo ? '▶ YouTube (geluid)' : '▶ YouTube') : '🖼️ afbeelding'}</span>}
                 <span className="tag good">Antwoord: {correctText(q)}</span>
               </div>
               {q.type === 'multiple' && (

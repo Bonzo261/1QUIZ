@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGameState, getSocket } from '../api.js';
-import { Logo, Themed, Countdown, Media, Standings, correctText, fmt, TYPE_LABELS } from '../components/common.jsx';
+import { Logo, Themed, Countdown, Media, Standings, AnimatedStandings, CountUp, animationsOn, correctText, fmt, TYPE_LABELS } from '../components/common.jsx';
 import { OPTION_COLORS, LETTERS } from '../theme.js';
 
 // Beamerscherm: groot, leesbaar, met media en standen.
@@ -31,9 +31,10 @@ export default function Screen() {
 
   if (!state) return null;
   const theme = state.active ? state.quiz.theme : { preset: '1quiz' };
+  const anim = state.active ? animationsOn(state.quiz) : true;
 
   return (
-    <Themed theme={theme} className="screen">
+    <Themed theme={theme} className={`screen ${anim ? '' : 'anim-off'}`}>
       {!armed && (
         <button className="arm-overlay" onClick={goFull}>
           <Logo size="lg" />
@@ -76,14 +77,19 @@ function Idle({ games }) {
 
 function Stage({ state, now, mediaRef, armed }) {
   const { phase } = state;
+  const inQ = ['question', 'locked', 'reveal'].includes(phase);
+  // Elke nieuwe scène krijgt een eigen sleutel, zodat hij met een overgang binnenkomt
+  const scene = inQ ? `q-${state.question?.id}` : `${phase}-${state.r}`;
   return (
     <div className={`sc-stage phase-${phase}`}>
       <TopBar state={state} />
-      {phase === 'lobby' && <Lobby state={state} />}
-      {phase === 'roundIntro' && <RoundIntro state={state} />}
-      {['question', 'locked', 'reveal'].includes(phase) && <QuestionStage state={state} now={now} mediaRef={mediaRef} armed={armed} />}
-      {phase === 'roundEnd' && <RoundEnd state={state} />}
-      {phase === 'final' && <Final state={state} />}
+      <div key={scene} className={`sc-scene scene-${inQ ? 'question' : phase}`}>
+        {phase === 'lobby' && <Lobby state={state} />}
+        {phase === 'roundIntro' && <RoundIntro state={state} />}
+        {inQ && <QuestionStage state={state} now={now} mediaRef={mediaRef} armed={armed} />}
+        {phase === 'roundEnd' && <RoundEnd state={state} />}
+        {phase === 'final' && <Final state={state} />}
+      </div>
     </div>
   );
 }
@@ -148,6 +154,7 @@ function RoundIntro({ state }) {
   const jokers = state.players.filter((p) => p.jokerRound === state.r).length;
   return (
     <div className="sc-center round-intro">
+      <div className="ri-sweep" aria-hidden />
       <div className="round-num">Ronde {state.r + 1}</div>
       <h1 className="sc-title xl">{state.round.title}</h1>
       {state.round.description && <p className="sc-sub">{state.round.description}</p>}
@@ -160,7 +167,8 @@ function RoundIntro({ state }) {
 function QuestionStage({ state, now, mediaRef, armed }) {
   const q = state.question;
   const reveal = state.phase === 'reveal';
-  const hasMedia = !!q.media?.url;
+  const useAnswerMedia = reveal && !!q.answerMedia?.url;
+  const hasMedia = !!q.media?.url || useAnswerMedia;
   const total = (state.distribution || []).reduce((a, b) => a + b, 0) || 1;
   return (
     <div className={`sc-question ${hasMedia ? 'with-media' : ''}`}>
@@ -179,7 +187,7 @@ function QuestionStage({ state, now, mediaRef, armed }) {
 
       {hasMedia && (
         <div className="sc-media">
-          <Media key={q.id} ref={mediaRef} media={reveal && q.answerMedia?.url ? q.answerMedia : q.media} autoPlay={armed && !reveal} controls={false} />
+          <Media key={q.id + (useAnswerMedia ? '-a' : '')} ref={mediaRef} media={useAnswerMedia ? q.answerMedia : q.media} autoPlay={armed && (!reveal || useAnswerMedia)} controls={false} reveal={reveal} />
         </div>
       )}
 
@@ -241,24 +249,34 @@ function RoundEnd({ state }) {
     <div className="sc-standings">
       <div className="eyebrow">Tussenstand na ronde {state.r + 1}</div>
       <h1 className="sc-title">{state.round.title}</h1>
-      <Standings list={state.standings} limit={12} showRound />
+      <AnimatedStandings list={state.standings} limit={12} showRound animate={animationsOn(state.quiz)} delay={1500} />
     </div>
   );
 }
 
+// Podium: eerst de derde plek, dan de tweede en na een korte spanningsboog de winnaar
+const PODIUM_DELAY = { 3: 600, 2: 2000, 1: 3800 };
+
 function Final({ state }) {
   const top = state.standings.slice(0, 3);
   const order = [top[1], top[0], top[2]];
+  const anim = animationsOn(state.quiz);
+  const [party, setParty] = useState(!anim);
+  useEffect(() => {
+    if (!anim) return;
+    const t = setTimeout(() => setParty(true), PODIUM_DELAY[1] + 400);
+    return () => clearTimeout(t);
+  }, [anim]);
   return (
-    <div className="sc-final">
-      <Confetti />
+    <div className={`sc-final ${party ? 'party' : ''}`}>
+      {party && <Confetti />}
       <div className="eyebrow">Eindstand</div>
       <h1 className="sc-title">{state.quiz.title}</h1>
       <div className="podium">
         {order.map((p, i) => p && (
-          <div key={p.id} className={`podium-col place-${p.rank}`} style={{ animationDelay: `${[600, 1200, 0][i]}ms` }}>
+          <div key={p.id} className={`podium-col place-${p.rank}`} style={{ '--d': `${anim ? PODIUM_DELAY[Math.min(p.rank, 3)] : 0}ms` }}>
             <div className="podium-name">{p.name}</div>
-            <div className="podium-score">{fmt(p.score)}</div>
+            <div className="podium-score"><CountUp value={p.score} run={anim} delay={(PODIUM_DELAY[Math.min(p.rank, 3)] || 0) + 300} duration={1200} /> punten</div>
             <div className="podium-block">{['🥇', '🥈', '🥉'][p.rank - 1] || p.rank}</div>
           </div>
         ))}

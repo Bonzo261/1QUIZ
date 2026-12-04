@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, uploadFile } from '../api.js';
-import { Logo, Login, useAdminLogin, Icon, Themed, Media, OptionBadge, TYPE_LABELS } from '../components/common.jsx';
+import { Logo, Login, useAdminLogin, Icon, Themed, Media, OptionBadge, TYPE_LABELS, parseYouTube } from '../components/common.jsx';
 import { AdminTop } from './Admin.jsx';
 import { navigate } from '../App.jsx';
 import { PRESETS, FONTS, resolveTheme, OPTION_COLORS, LETTERS } from '../theme.js';
@@ -280,6 +280,13 @@ function QuestionForm({ q, index, onChange, onMove, onDuplicate, onDelete, moveT
 
 function MediaField({ value, onChange, accept = 'image/*,audio/*,video/*', only }) {
   const ref = useRef(null);
+  const [yt, setYt] = useState('');
+  const addYouTube = () => {
+    const p = parseYouTube(yt);
+    if (!p) return setErr('Dit is geen geldige YouTube-link.');
+    setErr(''); setYt('');
+    onChange({ type: 'youtube', videoId: p.videoId, url: `https://youtu.be/${p.videoId}`, start: p.start || 0, end: 0, hideVideo: false, showOnReveal: true, name: 'YouTube' });
+  };
   const [progress, setProgress] = useState(null);
   const [err, setErr] = useState('');
   const pick = async (file) => {
@@ -300,17 +307,23 @@ function MediaField({ value, onChange, accept = 'image/*,audio/*,video/*', only 
       <input ref={ref} type="file" accept={accept} hidden onChange={(e) => { pick(e.target.files[0]); e.target.value = ''; }} />
       {value?.url ? (
         <div className="media-preview">
-          <Media media={value} controls />
+          <Media key={value.videoId || value.url} media={value.type === 'youtube' ? { ...value, hideVideo: false } : value} controls />
           <div className="media-info">
-            <span className="tag"><Icon name={value.type === 'audio' ? 'music' : value.type} size={14} /> {value.name || value.type}</span>
-            {(value.type === 'audio' || value.type === 'video') && (
+            <span className="tag"><Icon name={value.type === 'audio' ? 'music' : value.type === 'youtube' ? 'video' : value.type} size={14} /> {value.name || value.type}</span>
+            {value.type === 'youtube' && (
+              <>
+                <label className="check-row"><input type="checkbox" checked={!!value.hideVideo} onChange={(e) => onChange({ ...value, hideVideo: e.target.checked })} /> Beeld verbergen (alleen geluid, voor muziekvragen)</label>
+                {value.hideVideo && <label className="check-row"><input type="checkbox" checked={value.showOnReveal !== false} onChange={(e) => onChange({ ...value, showOnReveal: e.target.checked })} /> Beeld wel tonen bij het antwoord</label>}
+              </>
+            )}
+            {(value.type === 'audio' || value.type === 'video' || value.type === 'youtube') && (
               <div className="row small">
                 <label>Start <input className="input input-xs" type="number" min="0" value={value.start || ''} placeholder="0" onChange={(e) => onChange({ ...value, start: Number(e.target.value) || 0 })} /> s</label>
                 <label>Stop <input className="input input-xs" type="number" min="0" value={value.end || ''} placeholder="einde" onChange={(e) => onChange({ ...value, end: Number(e.target.value) || 0 })} /> s</label>
               </div>
             )}
             <div className="row">
-              <button className="btn btn-sm" onClick={() => ref.current.click()}>Vervangen</button>
+              {value.type !== 'youtube' && <button className="btn btn-sm" onClick={() => ref.current.click()}>Vervangen</button>}
               <button className="btn btn-sm danger" onClick={() => onChange(null)}>Verwijderen</button>
             </div>
           </div>
@@ -324,6 +337,13 @@ function MediaField({ value, onChange, accept = 'image/*,audio/*,video/*', only 
             </>
           )}
         </button>
+      )}
+      {!value?.url && only !== 'image' && (
+        <div className="yt-add">
+          <span className="yt-logo">▶</span>
+          <input className="input input-sm" value={yt} placeholder="…of plak een YouTube-link" onChange={(e) => setYt(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addYouTube())} />
+          <button className="btn btn-sm" disabled={!yt.trim()} onClick={addYouTube}>Toevoegen</button>
+        </div>
       )}
       {err && <div className="error">{err}</div>}
     </div>
@@ -476,6 +496,7 @@ function SettingsTab({ quiz, update, user }) {
           <h2>Spelregels</h2>
           <Toggle checked={!!s.joker} onChange={(v) => set('joker', v)} title="Joker" desc="Elke speler kan één keer per quiz een joker inzetten op een ronde: alle punten in die ronde tellen dubbel." />
           <Toggle checked={!!s.speedBonus} onChange={(v) => set('speedBonus', v)} title="Snelheidsbonus" desc="Bij meerkeuze en waar/niet waar levert een snel goed antwoord tot 50% extra punten op." />
+          <Toggle checked={s.animations !== false} onChange={(v) => set('animations', v)} title="Animaties" desc="Overgangen tussen schermen, een scorebord waarop spelers omhoog en omlaag schuiven en een podium dat één voor één onthuld wordt. Zet uit voor een rustige quiz of een trage beamer-pc." />
           <Toggle checked={s.imagesOnPhones !== false} onChange={(v) => set('imagesOnPhones', v)} title="Afbeeldingen ook op telefoons" desc="Toon vraagafbeeldingen ook op het scherm van de spelers. Zet uit als je wilt dat iedereen naar de beamer kijkt." />
         </div>
       </section>

@@ -118,5 +118,12 @@ export function standings(game) {
   list.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
   let rank = 0, prev = null;
   list.forEach((p, i) => { if (p.score !== prev) { rank = i + 1; prev = p.score; } p.rank = rank; });
+  // Stand vóór deze ronde, zodat het scorebord kan laten zien wie stijgt en daalt
+  const before = list.map((p) => ({ id: p.id, name: p.name, s: Math.round((p.score - p.roundScore) * 10) / 10 }))
+    .sort((a, b) => b.s - a.s || a.name.localeCompare(b.name));
+  const prevRank = {}; rank = 0; prev = null;
+  before.forEach((p, i) => { if (p.s !== prev) { rank = i + 1; prev = p.s; } prevRank[p.id] = rank; p.pos = i; });
+  const prevPos = Object.fromEntries(before.map((p) => [p.id, p.pos]));
+  list.forEach((p) => { p.prevScore = Math.round((p.score - p.roundScore) * 10) / 10; p.prevRank = prevRank[p.id]; p.prevPos = prevPos[p.id]; });
   return list;
 }

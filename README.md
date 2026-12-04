@@ -13,7 +13,9 @@ Pubquiz-software voor de 1CON LAN-party. Eén computer draait de quiz, de beamer
 
 **Vraagtypen**: meerkeuze (2 tot 6 opties), waar/niet waar, open vraag (tolerant voor hoofdletters, accenten en kleine typfouten) en schatvraag (dichtstbij wint). Elke vraag kan een afbeelding, audio- of videofragment hebben (met start- en stoptijd), plus aparte media bij het antwoord.
 
-**Spelregels per quiz**: individueel of in teams, joker (één ronde dubbele punten), snelheidsbonus, afbeeldingen wel of niet op telefoons.
+**YouTube**: plak een YouTube-link bij een vraag, met start- en stoptijd. De video speelt op de beamer; voor muziekvragen kun je het beeld verbergen (alleen geluid) en het pas bij het antwoord tonen. Hiervoor heeft de beamer-pc internet nodig, de rest van de quiz werkt offline.
+
+**Spelregels per quiz**: individueel of in teams, joker (één ronde dubbele punten), snelheidsbonus, afbeeldingen wel of niet op telefoons, animaties aan of uit (schermovergangen, schuivend scorebord, podium dat één voor één onthuld wordt).
 
 ## Gebruikers
 
