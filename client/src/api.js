@@ -2,7 +2,7 @@
 import { io } from 'socket.io-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-const KEY = 'quiz-admin-key';
+const KEY = 'quiz-session';
 export const getKey = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
 export const setKey = (k) => { try { k ? localStorage.setItem(KEY, k) : localStorage.removeItem(KEY); } catch {} };
 

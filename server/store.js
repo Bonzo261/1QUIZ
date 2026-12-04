@@ -60,6 +60,7 @@ export function listQuizzes() {
       roundCount: q.rounds.length,
       questionCount: q.rounds.reduce((n, r) => n + r.questions.length, 0),
       updatedAt: q.updatedAt,
+      ownerId: q.ownerId || null,
     }))
     .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 }
@@ -92,6 +93,22 @@ export function mediaRefs(obj, out = new Set()) {
     for (const v of Object.values(obj)) mediaRefs(v, out);
   }
   return out;
+}
+
+// Quizzen zonder eigenaar (van vóór de gebruikersaccounts) toewijzen
+export function assignOwnerless(ownerId) {
+  for (const f of fs.readdirSync(QUIZ_DIR).filter((x) => x.endsWith('.json'))) {
+    const q = getQuiz(f.replace(/\.json$/, ''));
+    if (q && !q.ownerId) { q.ownerId = ownerId; saveQuiz(q); }
+  }
+}
+
+// Alle quizzen van een gebruiker overdragen
+export function transferQuizzes(fromId, toId) {
+  for (const f of fs.readdirSync(QUIZ_DIR).filter((x) => x.endsWith('.json'))) {
+    const q = getQuiz(f.replace(/\.json$/, ''));
+    if (q && q.ownerId === fromId) { q.ownerId = toId; saveQuiz(q); }
+  }
 }
 
 // Quiz dupliceren met nieuwe ID's

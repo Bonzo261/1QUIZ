@@ -8,10 +8,10 @@ import { PRESETS, FONTS, resolveTheme, OPTION_COLORS, LETTERS } from '../theme.j
 const rid = () => Math.random().toString(16).slice(2, 10);
 
 export default function Editor({ id }) {
-  const [ok, setOk] = useAdminLogin();
+  const [ok, onLogin, user] = useAdminLogin();
   if (ok === null) return null;
-  if (!ok) return <Login onOk={() => setOk(true)} title="Quizbeheer" />;
-  return <EditorInner id={id} />;
+  if (!ok) return <Login onOk={onLogin} title="Quizbeheer" />;
+  return <EditorInner id={id} user={user} />;
 }
 
 function newQuestion(type, settings) {
@@ -23,7 +23,7 @@ function newQuestion(type, settings) {
   return base;
 }
 
-function EditorInner({ id }) {
+function EditorInner({ id, user }) {
   const [quiz, setQuiz] = useState(null);
   const [status, setStatus] = useState('saved');
   const [tab, setTab] = useState('questions');
@@ -78,7 +78,7 @@ function EditorInner({ id }) {
       </div>
       {tab === 'questions' && <QuestionsTab quiz={quiz} update={update} sel={sel} setSel={setSel} />}
       {tab === 'theme' && <ThemeTab quiz={quiz} update={update} />}
-      {tab === 'settings' && <SettingsTab quiz={quiz} update={update} />}
+      {tab === 'settings' && <SettingsTab quiz={quiz} update={update} user={user} />}
     </div>
   );
 }
@@ -438,8 +438,10 @@ function PhonePreview({ quiz }) {
 }
 
 // ---------------- Instellingen ----------------
-function SettingsTab({ quiz, update }) {
+function SettingsTab({ quiz, update, user }) {
   const s = quiz.settings || {};
+  const [users, setUsers] = useState([]);
+  useEffect(() => { if (user?.role === 'admin') api('/api/users').then(setUsers).catch(() => {}); }, [user]);
   const set = (k, v) => update((q) => { q.settings = { ...q.settings, [k]: v }; });
   return (
     <div className="editor-body single">
@@ -448,6 +450,14 @@ function SettingsTab({ quiz, update }) {
           <h2>Algemeen</h2>
           <label className="label">Omschrijving <span className="muted">(op het lobbyscherm)</span></label>
           <textarea className="input" rows={2} value={quiz.description || ''} onChange={(e) => update((q) => { q.description = e.target.value; })} />
+          {user?.role === 'admin' && users.length > 0 && (
+            <>
+              <label className="label">Eigenaar <span className="muted">(alleen de eigenaar en beheerders zien deze quiz)</span></label>
+              <select className="input" value={quiz.ownerId || ''} onChange={(e) => update((q) => { q.ownerId = e.target.value; })}>
+                {users.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.username})</option>)}
+              </select>
+            </>
+          )}
           <label className="label">Standaard speelvorm</label>
           <div className="seg">
             <button className={s.defaultMode !== 'team' ? 'on' : ''} onClick={() => set('defaultMode', 'solo')}>Individueel</button>
