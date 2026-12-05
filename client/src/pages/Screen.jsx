@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGameState, getSocket } from '../api.js';
-import { Logo, Themed, Countdown, Media, Standings, AnimatedStandings, CountUp, animationsOn, correctText, fmt, TYPE_LABELS } from '../components/common.jsx';
+import { Logo, Themed, Countdown, Media, Standings, AnimatedStandings, CountUp, animationsOn, correctText, fmt, fmtEstimate, TYPE_LABELS } from '../components/common.jsx';
 import { OPTION_COLORS, LETTERS } from '../theme.js';
 import { sfx, unlockSound } from '../sound.js';
 import { startReceiver } from '../cast.js';
@@ -278,7 +278,7 @@ function QuestionStage({ state, now, mediaRef, armed }) {
             {q.type === 'estimate' && state.estimates?.length > 0 && (
               <div className="estimates">
                 {state.estimates.map((e, i) => (
-                  <span key={i} className={`chip ${e.correct ? 'win' : ''}`}>{e.name}: {Number(String(e.value).replace(',', '.')).toLocaleString('nl-NL')}</span>
+                  <span key={i} className={`chip ${e.correct ? 'win' : ''}`}>{e.name}: {fmtEstimate(String(e.value).replace(',', '.'))}</span>
                 ))}
               </div>
             )}
