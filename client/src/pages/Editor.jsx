@@ -283,6 +283,43 @@ function QuestionForm({ q, index, onChange, onMove, onDuplicate, onDelete, moveT
   );
 }
 
+// Reservebestand bij een YouTube-fragment: speelt automatisch als er geen internet is
+function OfflineFallback({ value, onChange }) {
+  const ref = useRef(null);
+  const [progress, setProgress] = useState(null);
+  const [err, setErr] = useState('');
+  const pick = async (file) => {
+    if (!file) return;
+    setErr(''); setProgress(0);
+    try {
+      const r = await uploadFile(file, setProgress);
+      if (!['audio', 'video'].includes(r.type)) throw new Error('Kies een audio- of videobestand.');
+      onChange({ ...value, fallback: { type: r.type, url: r.url, name: r.name } });
+    } catch (e) { setErr(e.message); }
+    setProgress(null);
+  };
+  const fb = value.fallback;
+  return (
+    <div className={`offline-box ${fb ? 'ok' : ''}`}>
+      <input ref={ref} type="file" accept="audio/*,video/*" hidden onChange={(e) => { pick(e.target.files[0]); e.target.value = ''; }} />
+      <div className="offline-head"><strong>Zonder internet</strong>{fb ? <span className="tag ok">✓ klaar voor de LAN</span> : <span className="tag warn">alleen met internet</span>}</div>
+      {fb ? (
+        <div className="row small">
+          <span className="muted">Reservebestand: {fb.name}</span>
+          <button className="btn btn-sm" onClick={() => ref.current.click()}>Vervangen</button>
+          <button className="btn btn-sm danger" onClick={() => onChange({ ...value, fallback: null })}>Weghalen</button>
+        </div>
+      ) : (
+        <div className="row small">
+          <span className="muted">Upload je eigen audio- of videofragment (al op lengte geknipt). Dat speelt automatisch als YouTube niet bereikbaar is.</span>
+          <button className="btn btn-sm" onClick={() => ref.current.click()}>{progress != null ? `Uploaden… ${Math.round(progress * 100)}%` : 'Reservebestand kiezen'}</button>
+        </div>
+      )}
+      {err && <div className="error">{err}</div>}
+    </div>
+  );
+}
+
 function MediaField({ value, onChange, accept = 'image/*,audio/*,video/*', only }) {
   const ref = useRef(null);
   const [yt, setYt] = useState('');
@@ -319,6 +356,7 @@ function MediaField({ value, onChange, accept = 'image/*,audio/*,video/*', only 
               <>
                 <label className="check-row"><input type="checkbox" checked={!!value.hideVideo} onChange={(e) => onChange({ ...value, hideVideo: e.target.checked })} /> Beeld verbergen (alleen geluid, voor muziekvragen)</label>
                 {value.hideVideo && <label className="check-row"><input type="checkbox" checked={value.showOnReveal !== false} onChange={(e) => onChange({ ...value, showOnReveal: e.target.checked })} /> Beeld wel tonen bij het antwoord</label>}
+                <OfflineFallback value={value} onChange={onChange} />
               </>
             )}
             {(value.type === 'audio' || value.type === 'video' || value.type === 'youtube') && (

@@ -45,6 +45,16 @@ export function defaultQuiz(title = 'Nieuwe quiz') {
   };
 }
 
+// Hoeveel YouTube-fragmenten een quiz heeft, en hoeveel daarvan geen reservebestand voor zonder internet
+function youtubeStats(q) {
+  let youtube = 0, youtubeOffline = 0;
+  for (const r of q.rounds || []) for (const x of r.questions || []) for (const m of [x.media, x.answerMedia]) {
+    if (m?.type !== 'youtube') continue;
+    youtube++; if (m.fallback?.url) youtubeOffline++;
+  }
+  return { youtube, youtubeOffline };
+}
+
 export function listQuizzes() {
   return fs.readdirSync(QUIZ_DIR)
     .filter((f) => f.endsWith('.json'))
@@ -62,6 +72,7 @@ export function listQuizzes() {
       updatedAt: q.updatedAt,
       ownerId: q.ownerId || null,
       shares: Array.isArray(q.shares) ? q.shares : [],
+      ...youtubeStats(q),
     }))
     .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 }

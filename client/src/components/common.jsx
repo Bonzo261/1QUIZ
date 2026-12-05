@@ -72,11 +72,13 @@ let ytReady;
 function loadYouTubeApi() {
   if (window.YT?.Player) return Promise.resolve(window.YT);
   if (!ytReady) {
-    ytReady = new Promise((resolve) => {
+    ytReady = new Promise((resolve, reject) => {
       const prev = window.onYouTubeIframeAPIReady;
       window.onYouTubeIframeAPIReady = () => { prev?.(); resolve(window.YT); };
       const tag = document.createElement('script');
       tag.src = 'https://www.youtube.com/iframe_api';
+      // Geen internet: meteen falen, zodat het reservebestand speelt. Later opnieuw proberen.
+      tag.onerror = () => { ytReady = null; tag.remove(); reject(new Error('offline')); };
       document.head.appendChild(tag);
     });
   }
@@ -91,14 +93,17 @@ const YouTubeMedia = forwardRef(function YouTubeMedia({ media, autoPlay, control
   const end = Number(media.end) || 0;
   const auto = useRef(autoPlay);
   auto.current = autoPlay;
+  const fb = useRef(null);
+  const fallback = media.fallback?.url ? media.fallback : null;
+  const useFallback = !!failed && !!fallback;
   useImperativeHandle(ref, () => ({
-    play: () => player.current?.playVideo?.(),
-    pause: () => player.current?.pauseVideo?.(),
-    restart: () => { player.current?.seekTo?.(start, true); player.current?.playVideo?.(); },
-  }));
+    play: () => (useFallback ? fb.current?.play() : player.current?.playVideo?.()),
+    pause: () => (useFallback ? fb.current?.pause() : player.current?.pauseVideo?.()),
+    restart: () => { if (useFallback) return fb.current?.restart(); player.current?.seekTo?.(start, true); player.current?.playVideo?.(); },
+  }), [useFallback, start]);
   useEffect(() => {
     let alive = true;
-    const t = setTimeout(() => alive && !player.current && setFailed(true), 8000);
+    const t = setTimeout(() => alive && !player.current && setFailed(true), fallback ? 4000 : 8000);
     loadYouTubeApi().then((YT) => {
       if (!alive || !holder.current) return;
       const el = document.createElement('div');
@@ -118,6 +123,11 @@ const YouTubeMedia = forwardRef(function YouTubeMedia({ media, autoPlay, control
   }, [media.videoId, start, end, controls]);
 
   const hidden = media.hideVideo && !(reveal && media.showOnReveal);
+  if (useFallback) {
+    // Zonder internet: het eigen bestand afspelen. Bij 'beeld verbergen' alleen het geluid.
+    const asAudio = hidden || fallback.type === 'audio';
+    return <Media ref={fb} media={{ ...fallback, type: asAudio ? 'audio' : 'video', start: 0, end: 0 }} autoPlay={auto.current} controls={controls} className={className} />;
+  }
   return (
     <div className={`media media-youtube ${hidden ? 'yt-hidden' : ''} ${className}`}>
       <div className="yt-frame" ref={holder} />

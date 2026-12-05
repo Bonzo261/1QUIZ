@@ -103,6 +103,16 @@ function StartGame({ user, games }) {
         })}
         {!quizzes.length && <p className="muted">Nog geen quizzen. <a href="/admin">Maak er een aan</a>.</p>}
       </div>
+      {(() => {
+        const q = quizzes.find((x) => x.id === sel);
+        const missing = q ? q.youtube - q.youtubeOffline : 0;
+        return missing > 0 && (
+          <div className="offline-warn">
+            {missing} van de {q.youtube} YouTube-fragmenten {missing === 1 ? 'heeft' : 'hebben'} geen reservebestand. Zonder internet op de beamer-pc {missing === 1 ? 'speelt die' : 'spelen die'} niet af.
+            {' '}Voeg ze toe in de quizeditor bij de vraag.
+          </div>
+        );
+      })()}
       <div className="seg">
         <button className={mode === 'solo' ? 'on' : ''} onClick={() => setMode('solo')}>Individueel</button>
         <button className={mode === 'team' ? 'on' : ''} onClick={() => setMode('team')}>In teams</button>

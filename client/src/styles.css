@@ -695,3 +695,13 @@ textarea.input { resize: vertical; }
 .log-account .log-dot { background: #4f86e8; } .log-quiz .log-dot { background: #8BBF77; } .log-game .log-dot { background: #f59e0b; } .log-users .log-dot { background: #a855f7; }
 .log-warn td { background: rgba(239, 68, 68, .08); } .log-warn .log-dot { background: #ef4444; }
 .log-ip { font-family: ui-monospace, monospace; font-size: 12px; opacity: .7; }
+
+/* ============ Zonder internet ============ */
+.offline-box { display: grid; gap: 6px; padding: 8px 10px; border-radius: 10px; border: 1px dashed var(--border); margin-top: 4px; }
+.offline-box.ok { border-style: solid; border-color: rgba(139,191,119,.5); }
+.offline-head { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.offline-box .row { flex-wrap: wrap; align-items: center; gap: 8px; }
+.tag.ok { background: rgba(139,191,119,.18); color: #8BBF77; }
+.tag.warn { background: rgba(245,158,11,.15); color: #f59e0b; }
+.offline-warn { padding: 10px 12px; border-radius: 10px; background: rgba(245,158,11,.12); color: #fbbf24; font-size: 14px; }
+.yt-line { margin: 2px 0 0; font-size: 12px; color: #f59e0b; } .yt-line.ok { color: #8BBF77; }
