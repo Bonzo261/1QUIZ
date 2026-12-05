@@ -11,7 +11,7 @@ Pubquiz-software voor de 1CON LAN-party. Eén computer draait de quiz, de beamer
 - **Beamer** (`/screen`): lobby met QR-code, ronde-intro, vragen met timer, onthulling met verdeling van antwoorden, tussenstand en podium met confetti.
 - **Spelers** (`/`): naam invullen en meedoen; komt na een herlaad of slaapstand automatisch terug met behoud van punten.
 
-**Vraagtypen**: meerkeuze (2 tot 6 opties), waar/niet waar, open vraag (tolerant voor hoofdletters, accenten en kleine typfouten) en schatvraag (dichtstbij wint). Elke vraag kan een afbeelding, audio- of videofragment hebben (met start- en stoptijd), plus aparte media bij het antwoord.
+**Vraagtypen**: meerkeuze (2 tot 6 opties), waar/niet waar, open vraag (tolerant voor hoofdletters, accenten en kleine typfouten) schatvraag (dichtstbij wint), **volgorde** (items in de goede volgorde zetten, met optionele deelpunten) en **aanwijzen** (een plek op een afbeelding aantikken). Elke vraag kan een afbeelding, audio- of videofragment hebben (met start- en stoptijd), plus aparte media bij het antwoord.
 
 **YouTube**: plak een YouTube-link bij een vraag, met start- en stoptijd. De video speelt op de beamer; voor muziekvragen kun je het beeld verbergen (alleen geluid) en het pas bij het antwoord tonen. Hiervoor heeft de beamer-pc internet nodig. Voor een LAN zonder internet geef je per YouTube-fragment een **reservebestand** op (je eigen audio- of videofragment); dat speelt automatisch als YouTube niet bereikbaar is. Het quizmaster-scherm en de quizkaart laten zien welke fragmenten nog geen reservebestand hebben.
 
@@ -29,6 +29,12 @@ Er zijn twee rollen:
 **Delen**: de eigenaar (of een beheerder) deelt een quiz via het deel-icoon op de quizkaart of onder Instellingen. Per quizmaster kies je *Bewerken* (aanpassen en hosten) of *Alleen hosten* (starten en besturen, niet wijzigen). Alleen de eigenaar en beheerders kunnen een quiz verwijderen, het delen aanpassen of de quiz overdragen. Wie een quiz mag hosten, mag ook een lopend spel van die quiz overnemen.
 
 Bij de eerste start wordt de beheerder `admin` aangemaakt met het wachtwoord uit `QUIZ_PASSWORD` (standaard `quizmaster`). Wijzig dat wachtwoord daarna via je naam rechtsboven. Quizzen van vóór de gebruikersaccounts worden automatisch van de beheerder. Meerdere quizzen kunnen tegelijk live lopen. Elke quiz krijgt een eigen spelcode van vier tekens, een eigen beamerscherm (`/screen/CODE`) en een eigen QR-code. Spelers doen mee via de QR-code of door de code in te vullen op de startpagina. De beheerder ziet en bestuurt alle lopende quizzen; een quiz die 12 uur niets doet, wordt automatisch opgeruimd.
+
+**Geluidseffecten** op het beamerscherm (nieuwe speler, ronde-intro, aftellen, tijd om, onthulling, tromgeroffel en fanfare bij het podium), per quiz uit te zetten.
+
+**Uitslagen en hall of fame** (`/admin/results`): elke quiz die tot de eindstand gespeeld wordt, wordt bewaard onder de huidige editie (bijv. *1CON 2026*). De hall of fame telt overwinningen, podiumplekken en punten op over edities heen; `/fame` toont hem op de beamer.
+
+**Back-up** (`/admin/backup`, beheerders): één zip met alle quizzen, media, gebruikers, uitslagen en het logboek. Terugzetten voegt alleen toe wat ontbreekt en overschrijft niets.
 
 **Testquiz**: bij de start wordt eenmalig de quiz *1CON Testquiz: alles erin* toegevoegd, met vier rondes (muziek, film, games, nieuws) en alle vraagtypen en mediasoorten, inclusief YouTube. Bestaande quizzen blijven ongemoeid; verwijder je de testquiz, dan komt hij niet terug. Alle media in de testquiz is zelf gemaakt (melodieën uit het publieke domein, eigen video's en afbeeldingen).
 

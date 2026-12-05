@@ -243,7 +243,7 @@ function Question({ state, now }) {
       </div>
       {!locked && <Countdown variant="bar" openedAt={state.openedAt} endsAt={state.endsAt} now={now} />}
       <h2 className="pq-text">{q.text}</h2>
-      {q.media?.type === 'image' && !q.media.hidden && <Media media={q.media} className="pq-media" />}
+      {q.media?.type === 'image' && !q.media.hidden && q.type !== 'pin' && <Media media={q.media} className="pq-media" />}
       {q.media && q.media.type !== 'image' && (
         <div className="pq-media-note">{q.media.type === 'audio' || (q.media.type === 'youtube' && q.media.hideVideo) ? '🎵 Luister naar het grote scherm' : '🎬 Kijk naar het grote scherm'}</div>
       )}
@@ -288,8 +288,56 @@ function Question({ state, now }) {
         </form>
       )}
 
+      {q.type === 'order' && <OrderPicker q={q} mine={mine} locked={locked} send={send} sent={sent} setSent={setSent} />}
+      {q.type === 'pin' && <PinPicker q={q} mine={mine} locked={locked} send={send} />}
+
       {mine != null && !locked && <p className="muted small center">Antwoord ontvangen. Je kunt het nog wijzigen tot de tijd om is.</p>}
       {mine == null && locked && <p className="muted center">Je hebt geen antwoord gegeven.</p>}
+    </div>
+  );
+}
+
+// Volgorde: items met pijltjes verschuiven en dan versturen
+function OrderPicker({ q, mine, locked, send, sent, setSent }) {
+  const [list, setList] = useState(() => (Array.isArray(mine) ? mine : q.items));
+  const [moved, setMoved] = useState(null);
+  const move = (i, d) => {
+    const j = i + d; if (locked || j < 0 || j >= list.length) return;
+    const next = [...list]; [next[i], next[j]] = [next[j], next[i]];
+    setList(next); setMoved(next[j]); setSent(false);
+  };
+  const same = Array.isArray(mine) && mine.every((x, i) => x === list[i]);
+  return (
+    <div className="pq-order">
+      {list.map((it, i) => (
+        <div key={it} className={`order-item ${moved === it ? 'moved' : ''}`}>
+          <span className="order-num">{i + 1}</span>
+          <span className="order-text">{it}</span>
+          <button className="btn btn-icon btn-sm" disabled={locked || i === 0} onClick={() => move(i, -1)} aria-label="Omhoog">▲</button>
+          <button className="btn btn-icon btn-sm" disabled={locked || i === list.length - 1} onClick={() => move(i, 1)} aria-label="Omlaag">▼</button>
+        </div>
+      ))}
+      <button className="btn btn-primary btn-lg btn-block" disabled={locked || (sent && same)} onClick={() => send(list)}>
+        {sent && same ? 'Verstuurd ✓' : mine != null ? 'Volgorde wijzigen' : 'Volgorde versturen'}
+      </button>
+    </div>
+  );
+}
+
+// Aanwijzen: tik op de afbeelding
+function PinPicker({ q, mine, locked, send }) {
+  const tap = (e) => {
+    if (locked) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    send({ x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) });
+  };
+  return (
+    <div className="pq-pin">
+      <div className={`pin-stage ${locked ? 'locked' : ''}`} onClick={tap}>
+        <img src={q.media?.url} alt="" draggable={false} />
+        {mine && <span className="pin mine" style={{ left: `${mine.x * 100}%`, top: `${mine.y * 100}%` }} />}
+      </div>
+      <p className="muted small center">{mine ? 'Tik ergens anders om je keuze te wijzigen.' : 'Tik op de juiste plek in de afbeelding.'}</p>
     </div>
   );
 }
@@ -300,13 +348,21 @@ function Reveal({ state }) {
   const answered = state.myAnswer != null;
   return (
     <div className="player-center reveal">
-      <div className={`result-badge ${res?.correct ? 'good' : 'bad'}`}>{res?.correct ? '✓' : '✗'}</div>
-      <h2 className="h-title">{res?.correct ? 'Goed!' : answered ? 'Helaas…' : 'Geen antwoord'}</h2>
-      {res?.correct && <div className="points-pop">+{fmt(res.points)}</div>}
+      <div className={`result-badge ${res?.correct ? 'good' : res?.points > 0 ? 'part' : 'bad'}`}>{res?.correct ? '✓' : res?.points > 0 ? '½' : '✗'}</div>
+      <h2 className="h-title">{res?.correct ? 'Goed!' : res?.points > 0 ? 'Deels goed' : answered ? 'Helaas…' : 'Geen antwoord'}</h2>
+      {res?.points > 0 && <div className="points-pop">+{fmt(res.points)}</div>}
       <div className="card reveal-card">
         <div className="label">Juiste antwoord</div>
-        <div className="reveal-answer">{correctText(q)}</div>
-        {answered && <><div className="label">Jouw antwoord</div><div>{answerText(q, state.myAnswer)}</div></>}
+        {q.type === 'order' ? (
+          <ol className="reveal-order">{(q.correctItems || []).map((it, i) => <li key={it} className={state.myAnswer?.[i] === it ? 'ok' : ''}>{it}</li>)}</ol>
+        ) : q.type === 'pin' ? (
+          <div className="pin-stage small">
+            <img src={q.media?.url} alt="" />
+            {q.target && <span className="pin-zone" style={{ left: `${q.target.x * 100}%`, top: `${q.target.y * 100}%`, width: `${(q.radius || 0.08) * 200}%` }} />}
+            {state.myAnswer && <span className="pin mine" style={{ left: `${state.myAnswer.x * 100}%`, top: `${state.myAnswer.y * 100}%` }} />}
+          </div>
+        ) : <div className="reveal-answer">{correctText(q)}</div>}
+        {answered && q.type !== 'pin' && <><div className="label">Jouw antwoord</div><div>{answerText(q, state.myAnswer)}</div></>}
         {q.explanation && <p className="muted small">{q.explanation}</p>}
       </div>
     </div>

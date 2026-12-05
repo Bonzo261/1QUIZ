@@ -6,6 +6,7 @@ import Admin from './pages/Admin.jsx';
 import Editor from './pages/Editor.jsx';
 import { Users, Account } from './pages/Users.jsx';
 import Log from './pages/Log.jsx';
+import Results, { FameScreen, Backup } from './pages/Results.jsx';
 
 // Minimale router op basis van het pad
 export function navigate(to) {
@@ -27,6 +28,9 @@ export default function App() {
   if (m) return <Editor id={m[1]} />;
   if (path.startsWith('/admin/users')) return <Users />;
   if (path.startsWith('/admin/log')) return <Log />;
+  if (path.startsWith('/admin/results')) return <Results />;
+  if (path.startsWith('/admin/backup')) return <Backup />;
+  if (path.startsWith('/fame')) return <FameScreen />;
   if (path.startsWith('/admin/account')) return <Account />;
   if (path.startsWith('/admin')) return <Admin />;
   return <Player />;

@@ -20,7 +20,9 @@ export function AdminTop({ children }) {
         {children}
         <button className="btn btn-ghost" onClick={() => navigate('/host')}><Icon name="play" /> Quizmaster</button>
         {user?.role === 'admin' && <button className="btn btn-ghost" onClick={() => navigate('/admin/users')}><Icon name="users" /> Gebruikers</button>}
+        <button className="btn btn-ghost" onClick={() => navigate('/admin/results')}>🏆 Uitslagen</button>
         {user?.role === 'admin' && <button className="btn btn-ghost" onClick={() => navigate('/admin/log')}><Icon name="clock" /> Logboek</button>}
+        {user?.role === 'admin' && <button className="btn btn-ghost" onClick={() => navigate('/admin/backup')}><Icon name="download" /> Back-up</button>}
         <button className="btn btn-ghost" onClick={() => navigate('/admin/account')} title="Account en wachtwoord">{user?.name || 'Account'}</button>
         <button className="btn btn-ghost" onClick={logout}>Uitloggen</button>
       </nav>

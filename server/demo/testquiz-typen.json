@@ -1,0 +1,118 @@
+{
+  "id": "testquiz-typen",
+  "title": "1CON Testquiz: volgorde en aanwijzen",
+  "description": "Probeer de vraagtypen volgorde en aanwijzen, met geluid en de hall of fame.",
+  "theme": {
+    "preset": "slagveld"
+  },
+  "settings": {
+    "defaultTime": 30,
+    "defaultPoints": 1,
+    "speedBonus": false,
+    "joker": false,
+    "imagesOnPhones": true,
+    "animations": true,
+    "sounds": true,
+    "defaultMode": "solo"
+  },
+  "rounds": [
+    {
+      "id": "bd574ecf",
+      "title": "Volgorde",
+      "description": "Zet de items in de goede volgorde.",
+      "questions": [
+        {
+          "id": "90884053",
+          "type": "order",
+          "text": "Zet deze consoles op volgorde van verschijnen (oudste eerst)",
+          "items": [
+            "NES",
+            "PlayStation",
+            "Xbox 360",
+            "Nintendo Switch"
+          ],
+          "partial": true,
+          "points": 2,
+          "time": 40,
+          "media": null,
+          "explanation": "1983/1985, 1994, 2005 en 2017."
+        },
+        {
+          "id": "43ad5d55",
+          "type": "order",
+          "text": "Van klein naar groot",
+          "items": [
+            "Kilobyte",
+            "Megabyte",
+            "Gigabyte",
+            "Terabyte",
+            "Petabyte"
+          ],
+          "partial": true,
+          "points": 2,
+          "time": 40,
+          "media": null
+        },
+        {
+          "id": "93b5b52e",
+          "type": "order",
+          "text": "Zet deze games op volgorde van verschijnen",
+          "items": [
+            "Pong",
+            "Tetris",
+            "Minecraft",
+            "Fortnite"
+          ],
+          "partial": false,
+          "points": 1,
+          "time": 30,
+          "media": null,
+          "explanation": "1972, 1984, 2011, 2017. Hier tellen alleen helemaal goede antwoorden."
+        }
+      ]
+    },
+    {
+      "id": "bb5307a3",
+      "title": "Aanwijzen",
+      "description": "Tik de juiste plek aan op je telefoon.",
+      "questions": [
+        {
+          "id": "0c91d48d",
+          "type": "pin",
+          "text": "Tik het oranje blokje aan",
+          "media": {
+            "type": "image",
+            "url": "/media/t1-blokjes.jpg",
+            "name": "t1-blokjes.jpg"
+          },
+          "target": {
+            "x": 0.79,
+            "y": 0.23
+          },
+          "radius": 0.08,
+          "aspect": 1.778,
+          "points": 1,
+          "time": 25
+        },
+        {
+          "id": "41c058d2",
+          "type": "pin",
+          "text": "Waar zit de bal?",
+          "media": {
+            "type": "image",
+            "url": "/media/t1-pong.jpg",
+            "name": "t1-pong.jpg"
+          },
+          "target": {
+            "x": 0.68,
+            "y": 0.62
+          },
+          "radius": 0.06,
+          "aspect": 1.778,
+          "points": 1,
+          "time": 25
+        }
+      ]
+    }
+  ]
+}

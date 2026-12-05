@@ -20,6 +20,8 @@ function newQuestion(type, settings) {
   if (type === 'truefalse') return { ...base, correct: true };
   if (type === 'open') return { ...base, accepted: [''] };
   if (type === 'estimate') return { ...base, correct: '', unit: '' };
+  if (type === 'order') return { ...base, items: ['', '', '', ''], partial: true };
+  if (type === 'pin') return { ...base, target: null, radius: 0.08, aspect: 1 };
   return base;
 }
 
@@ -182,8 +184,9 @@ function QuestionForm({ q, index, onChange, onMove, onDuplicate, onDelete, moveT
   const changeType = (type) => onChange((x) => {
     const fresh = newQuestion(type);
     x.type = type;
-    for (const k of ['options', 'correct', 'accepted', 'unit']) delete x[k];
-    for (const k of ['options', 'correct', 'accepted', 'unit']) if (k in fresh) x[k] = fresh[k];
+    const keys = ['options', 'correct', 'accepted', 'unit', 'items', 'partial', 'target', 'radius', 'aspect'];
+    for (const k of keys) delete x[k];
+    for (const k of keys) if (k in fresh) x[k] = fresh[k];
   });
 
   return (
@@ -209,8 +212,17 @@ function QuestionForm({ q, index, onChange, onMove, onDuplicate, onDelete, moveT
       <label className="label">Vraag</label>
       <textarea className="input input-q" rows={2} autoFocus={!q.text} value={q.text} placeholder="Typ hier de vraag…" onChange={(e) => set('text', e.target.value)} />
 
-      <label className="label">Media bij de vraag <span className="muted">(optioneel: afbeelding, muziek of video)</span></label>
-      <MediaField value={q.media} onChange={(m) => set('media', m)} />
+      {q.type === 'pin' ? (
+        <>
+          <label className="label">Afbeelding <span className="muted">(spelers tikken hierop een plek aan; klik daarna in het voorbeeld op de juiste plek)</span></label>
+          <MediaField value={q.media} onChange={(m) => set('media', m)} accept="image/*" only="image" />
+        </>
+      ) : (
+        <>
+          <label className="label">Media bij de vraag <span className="muted">(optioneel: afbeelding, muziek of video)</span></label>
+          <MediaField value={q.media} onChange={(m) => set('media', m)} />
+        </>
+      )}
 
       <div className="answer-block">
         {q.type === 'multiple' && (
@@ -260,6 +272,23 @@ function QuestionForm({ q, index, onChange, onMove, onDuplicate, onDelete, moveT
             <p className="muted small span-2">Wie het dichtst bij zit, krijgt de punten (bij gelijke afstand iedereen).</p>
           </div>
         )}
+        {q.type === 'order' && (
+          <>
+            <label className="label">Items in de goede volgorde <span className="muted">(van boven naar beneden; spelers krijgen ze door elkaar)</span></label>
+            {(q.items || []).map((it, i) => (
+              <div key={i} className="opt-row">
+                <span className="order-num">{i + 1}</span>
+                <input className="input" value={it} placeholder={`Item ${i + 1}`} onChange={(e) => onChange((x) => { x.items[i] = e.target.value; })} />
+                <button className="btn btn-icon btn-sm" disabled={i === 0} title="Omhoog" onClick={() => onChange((x) => { [x.items[i - 1], x.items[i]] = [x.items[i], x.items[i - 1]]; })}><Icon name="up" size={14} /></button>
+                <button className="btn btn-icon btn-sm" disabled={q.items.length <= 2} onClick={() => onChange((x) => { x.items.splice(i, 1); })}><Icon name="x" size={14} /></button>
+              </div>
+            ))}
+            {q.items.length < 8 && <button className="btn btn-ghost btn-sm" onClick={() => onChange((x) => { x.items.push(''); })}><Icon name="plus" size={14} /> Item toevoegen</button>}
+            {new Set(q.items.map((x) => x.trim().toLowerCase())).size !== q.items.length && <div className="error">Elk item moet anders zijn.</div>}
+            <label className="check-row" style={{ marginTop: 8 }}><input type="checkbox" checked={q.partial !== false} onChange={(e) => set('partial', e.target.checked)} /> Deelpunten voor items op de goede plek</label>
+          </>
+        )}
+        {q.type === 'pin' && <PinEditor q={q} onChange={onChange} />}
       </div>
 
       <div className="grid-3">
@@ -280,6 +309,35 @@ function QuestionForm({ q, index, onChange, onMove, onDuplicate, onDelete, moveT
       <label className="label">Media bij het antwoord <span className="muted">(optioneel, vervangt de vraagmedia bij onthullen)</span></label>
       <MediaField value={q.answerMedia} onChange={(m) => set('answerMedia', m)} />
     </div>
+  );
+}
+
+// Juiste plek en straal kiezen voor een aanwijsvraag
+function PinEditor({ q, onChange }) {
+  const img = q.media?.type === 'image' ? q.media.url : null;
+  if (!img) return <p className="muted small">Kies eerst een afbeelding hierboven.</p>;
+  const click = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    onChange((qq) => { qq.target = { x: Math.round(x * 1e4) / 1e4, y: Math.round(y * 1e4) / 1e4 }; qq.aspect = Math.round((r.width / r.height) * 1000) / 1000; });
+  };
+  const radius = Number(q.radius) || 0.08;
+  return (
+    <>
+      <label className="label">Juiste plek <span className="muted">(klik op de afbeelding)</span></label>
+      <div className="pin-stage editor" onClick={click}>
+        <img src={img} alt="" draggable={false} onLoad={(e) => { const a = e.target.naturalWidth / e.target.naturalHeight; if (a && Math.abs(a - (q.aspect || 0)) > 0.01) onChange((qq) => { qq.aspect = Math.round(a * 1000) / 1000; }); }} />
+        {q.target && <span className="pin-zone" style={{ left: `${q.target.x * 100}%`, top: `${q.target.y * 100}%`, width: `${radius * 200}%` }} />}
+        {q.target && <span className="pin target" style={{ left: `${q.target.x * 100}%`, top: `${q.target.y * 100}%` }} />}
+      </div>
+      {!q.target && <div className="error">Klik nog op de juiste plek.</div>}
+      <label className="label">Hoe precies? <span className="muted">(binnen de cirkel is goed)</span></label>
+      <div className="seg">
+        {[[0.04, 'Heel precies'], [0.08, 'Precies'], [0.13, 'Ruim'], [0.2, 'Heel ruim']].map(([v, l]) => (
+          <button key={v} className={Math.abs(radius - v) < 0.001 ? 'on' : ''} onClick={() => onChange((qq) => { qq.radius = v; })}>{l}</button>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -557,6 +615,7 @@ function SettingsTab({ quiz, update, user }) {
           <h2>Spelregels</h2>
           <Toggle checked={!!s.joker} onChange={(v) => set('joker', v)} title="Joker" desc="Elke speler kan één keer per quiz een joker inzetten op een ronde: alle punten in die ronde tellen dubbel." />
           <Toggle checked={!!s.speedBonus} onChange={(v) => set('speedBonus', v)} title="Snelheidsbonus" desc="Bij meerkeuze en waar/niet waar levert een snel goed antwoord tot 50% extra punten op." />
+          <Toggle checked={s.sounds !== false} onChange={(v) => set('sounds', v)} title="Geluidseffecten" desc="Geluiden op het beamerscherm: nieuwe speler, ronde-intro, aftellen, tijd om, onthulling en tromgeroffel bij het podium." />
           <Toggle checked={s.animations !== false} onChange={(v) => set('animations', v)} title="Animaties" desc="Overgangen tussen schermen, een scorebord waarop spelers omhoog en omlaag schuiven en een podium dat één voor één onthuld wordt. Zet uit voor een rustige quiz of een trage beamer-pc." />
           <Toggle checked={s.imagesOnPhones !== false} onChange={(v) => set('imagesOnPhones', v)} title="Afbeeldingen ook op telefoons" desc="Toon vraagafbeeldingen ook op het scherm van de spelers. Zet uit als je wilt dat iedereen naar de beamer kijkt." />
         </div>
