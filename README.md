@@ -24,6 +24,8 @@ Er zijn twee rollen:
 - **Beheerder**: ziet, bewerkt en host alle quizzen, kan quizzen aan een andere quizmaster toewijzen en beheert de gebruikers (`/admin/users`).
 - **Quizmaster**: ziet, bewerkt en host alleen de eigen quizzen en de quizzen die met hem of haar gedeeld zijn.
 
+**Logboek** (`/admin/log`, alleen beheerders): inloggen (ook mislukte pogingen), quizzen aanmaken, bewerken, delen, importeren, exporteren en verwijderen, live quizzen starten en beëindigen, spelers die meedoen en gebruikersbeheer. Opgeslagen in `data/activity.log` en ook zichtbaar in de containerlog.
+
 **Delen**: de eigenaar (of een beheerder) deelt een quiz via het deel-icoon op de quizkaart of onder Instellingen. Per quizmaster kies je *Bewerken* (aanpassen en hosten) of *Alleen hosten* (starten en besturen, niet wijzigen). Alleen de eigenaar en beheerders kunnen een quiz verwijderen, het delen aanpassen of de quiz overdragen. Wie een quiz mag hosten, mag ook een lopend spel van die quiz overnemen.
 
 Bij de eerste start wordt de beheerder `admin` aangemaakt met het wachtwoord uit `QUIZ_PASSWORD` (standaard `quizmaster`). Wijzig dat wachtwoord daarna via je naam rechtsboven. Quizzen van vóór de gebruikersaccounts worden automatisch van de beheerder. Meerdere quizzen kunnen tegelijk live lopen. Elke quiz krijgt een eigen spelcode van vier tekens, een eigen beamerscherm (`/screen/CODE`) en een eigen QR-code. Spelers doen mee via de QR-code of door de code in te vullen op de startpagina. De beheerder ziet en bestuurt alle lopende quizzen; een quiz die 12 uur niets doet, wordt automatisch opgeruimd.

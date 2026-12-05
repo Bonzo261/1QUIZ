@@ -4,6 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DATA_DIR, newId } from './store.js';
 import { getUser } from './auth.js';
+import { logActivity } from './activity.js';
 import { questionResults, standings, parseNumber } from './scoring.js';
 
 const GAMES_FILE = path.join(DATA_DIR, 'games.json');
@@ -34,7 +35,10 @@ export class GameHub {
     // Vergeten spellen opruimen: na 12 uur zonder activiteit
     setInterval(() => {
       for (const g of [...this.games.values()]) {
-        if (Date.now() - (g.game.lastActivity || g.game.startedAt) > 12 * 3600e3) this.remove(g);
+        if (Date.now() - (g.game.lastActivity || g.game.startedAt) > 12 * 3600e3) {
+          logActivity(null, 'game.cleanup', { code: g.code, title: g.game.quiz.title });
+          this.remove(g);
+        }
       }
     }, 10 * 60e3).unref();
   }
