@@ -16,6 +16,7 @@ import {
 import * as auth from './auth.js';
 import { GameHub } from './game.js';
 import { seedDemo, seedTestQuiz } from './seed.js';
+import { logActivity as log, readActivity } from './activity.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.join(__dirname, '..', 'dist');
@@ -70,15 +71,20 @@ app.post('/api/login', (req, res) => {
   if (Date.now() - a.t > 10 * 60e3) { a.n = 0; a.t = Date.now(); }
   if (a.n >= 20) return res.status(429).json({ error: 'Te veel pogingen. Probeer het over een paar minuten opnieuw.' });
   const user = auth.verifyLogin(req.body?.username, req.body?.password);
-  if (!user) { a.n++; attempts.set(ip, a); return res.status(401).json({ error: 'Onjuiste gebruikersnaam of wachtwoord' }); }
+  if (!user) { a.n++; attempts.set(ip, a); log(null, 'login.failed', { username: String(req.body?.username || '').slice(0, 40), ip }); return res.status(401).json({ error: 'Onjuiste gebruikersnaam of wachtwoord' }); }
   attempts.delete(ip);
+  log(user, 'login', { ip });
   res.json({ token: auth.createSession(user.id), user: auth.publicUser(user) });
 });
-app.post('/api/logout', (req, res) => { auth.endSession(tokenOf(req)); res.json({ ok: true }); });
+app.post('/api/logout', (req, res) => {
+  const u = auth.userFromToken(tokenOf(req));
+  if (u) log(u, 'logout');
+  auth.endSession(tokenOf(req)); res.json({ ok: true });
+});
 app.get('/api/me', requireAuth, (req, res) => res.json(auth.publicUser(req.user)));
 app.put('/api/me/password', requireAuth, (req, res) => {
   if (!auth.checkPassword(req.user, req.body?.current)) return res.status(400).json({ error: 'Huidig wachtwoord klopt niet' });
-  try { auth.updateUser(req.user.id, { password: req.body?.password, keepToken: tokenOf(req) }); res.json({ ok: true }); }
+  try { auth.updateUser(req.user.id, { password: req.body?.password, keepToken: tokenOf(req) }); log(req.user, 'password.own'); res.json({ ok: true }); }
   catch (e) { res.status(400).json({ error: e.message }); }
 });
 
@@ -93,22 +99,33 @@ app.get('/api/people', requireAuth, (req, res) => {
   res.json(auth.listUsers().map(({ id, name, username, role }) => ({ id, name, username, role })));
 });
 app.post('/api/users', requireAdmin, (req, res) => {
-  try { res.json(auth.createUser(req.body || {})); } catch (e) { res.status(400).json({ error: e.message }); }
+  try { const u = auth.createUser(req.body || {}); log(req.user, 'user.create', { target: u.name, role: u.role }); res.json(u); } catch (e) { res.status(400).json({ error: e.message }); }
 });
 app.put('/api/users/:id', requireAdmin, (req, res) => {
   try {
     const { username, name, role, password } = req.body || {};
     if (req.params.id === req.user.id && role && role !== 'admin') throw new Error('Je kunt jezelf geen beheerder-rol afnemen.');
-    res.json(auth.updateUser(req.params.id, { username, name, role, password, keepToken: tokenOf(req) }));
+    const before = auth.getUser(req.params.id);
+    const oldRole = before?.role;
+    const u = auth.updateUser(req.params.id, { username, name, role, password, keepToken: tokenOf(req) });
+    log(req.user, 'user.update', { target: u.name, ...(role && role !== oldRole ? { role } : {}), ...(password ? { password: true } : {}) });
+    res.json(u);
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
 app.delete('/api/users/:id', requireAdmin, (req, res) => {
   try {
     if (req.params.id === req.user.id) throw new Error('Je kunt jezelf niet verwijderen.');
+    const target = auth.getUser(req.params.id)?.name;
     transferQuizzes(req.params.id, req.user.id);
     auth.deleteUser(req.params.id);
+    log(req.user, 'user.delete', { target });
     res.json({ ok: true });
   } catch (e) { res.status(400).json({ error: e.message }); }
+});
+
+// ---------- activiteitenlog (beheerder) ----------
+app.get('/api/activity', requireAdmin, (req, res) => {
+  res.json(readActivity({ limit: Math.min(2000, Number(req.query.limit) || 500), before: Number(req.query.before) || Infinity }));
 });
 
 // ---------- publieke info ----------
@@ -149,7 +166,9 @@ app.get('/api/quizzes', requireAuth, (req, res) => {
 });
 
 app.post('/api/quizzes', requireAuth, (req, res) => {
-  res.json(saveQuiz({ ...defaultQuiz(req.body?.title || 'Nieuwe quiz'), ownerId: req.user.id }));
+  const q = saveQuiz({ ...defaultQuiz(req.body?.title || 'Nieuwe quiz'), ownerId: req.user.id });
+  log(req.user, 'quiz.create', { quizId: q.id, title: q.title });
+  res.json(q);
 });
 
 app.get('/api/quizzes/:id', requireAuth, (req, res) => {
@@ -167,6 +186,8 @@ app.put('/api/quizzes/:id', requireAuth, (req, res) => {
   quiz.ownerId = isAdmin(req.user) && req.body?.ownerId && auth.getUser(req.body.ownerId) ? req.body.ownerId : existing.ownerId;
   quiz.shares = cleanShares(existing.shares, quiz.ownerId); // delen gaat via /shares
   if (!Array.isArray(quiz.rounds)) return res.status(400).json({ error: 'Ongeldige quiz' });
+  if (quiz.ownerId !== existing.ownerId) log(req.user, 'quiz.transfer', { quizId: quiz.id, title: quiz.title, target: auth.getUser(quiz.ownerId)?.name });
+  log(req.user, 'quiz.edit', { quizId: quiz.id, title: quiz.title }, { throttleKey: `${req.user.id}:${quiz.id}` });
   res.json(saveQuiz(quiz));
 });
 
@@ -177,6 +198,7 @@ app.put('/api/quizzes/:id/shares', requireAuth, (req, res) => {
   if (!canManage(req.user, q)) return res.status(403).json({ error: 'Alleen de eigenaar of een beheerder kan delen.' });
   q.shares = cleanShares(req.body?.shares, q.ownerId);
   saveQuiz(q);
+  log(req.user, 'quiz.share', { quizId: q.id, title: q.title, shares: q.shares.map((x) => `${auth.getUser(x.userId)?.name} (${x.role === 'edit' ? 'bewerken' : 'hosten'})`) });
   res.json({ ok: true, shares: q.shares });
 });
 
@@ -184,20 +206,25 @@ app.delete('/api/quizzes/:id', requireAuth, (req, res) => {
   const dq = getQuiz(req.params.id);
   if (!canAccess(req.user, dq)) return res.status(404).json({ error: 'Quiz niet gevonden' });
   if (!canManage(req.user, dq)) return res.status(403).json({ error: 'Alleen de eigenaar of een beheerder kan deze quiz verwijderen.' });
-  deleteQuiz(req.params.id); res.json({ ok: true });
+  deleteQuiz(req.params.id);
+  log(req.user, 'quiz.delete', { quizId: dq.id, title: dq.title });
+  res.json({ ok: true });
 });
 
 app.post('/api/quizzes/:id/duplicate', requireAuth, (req, res) => {
   const q = getQuiz(req.params.id);
   if (!canAccess(req.user, q)) return res.status(404).json({ error: 'Quiz niet gevonden' });
   if (!canEdit(req.user, q)) return res.status(403).json({ error: 'Je mag deze quiz alleen hosten.' });
-  res.json(saveQuiz({ ...cloneQuiz(q), ownerId: req.user.id, shares: [] }));
+  const copy = saveQuiz({ ...cloneQuiz(q), ownerId: req.user.id, shares: [] });
+  log(req.user, 'quiz.duplicate', { quizId: copy.id, title: copy.title, from: q.title });
+  res.json(copy);
 });
 
 // Export als zip met alle media
 app.get('/api/quizzes/:id/export', requireAuth, (req, res) => {
   const q = getQuiz(req.params.id);
   if (!canEdit(req.user, q)) return res.status(404).end();
+  log(req.user, 'quiz.export', { quizId: q.id, title: q.title });
   const zip = new AdmZip();
   const { ownerId, shares, ...portable } = q;
   zip.addFile('quiz.json', Buffer.from(JSON.stringify(portable, null, 2)));
@@ -240,7 +267,9 @@ app.post('/api/import', requireAuth, multer({ storage: multer.memoryStorage(), l
       }
     }
     if (!Array.isArray(quiz.rounds)) return res.status(400).json({ error: 'Ongeldig quizbestand' });
-    res.json(saveQuiz({ ...cloneQuiz(quiz, quiz.title), ownerId: req.user.id, shares: [] }));
+    const imported = saveQuiz({ ...cloneQuiz(quiz, quiz.title), ownerId: req.user.id, shares: [] });
+    log(req.user, 'quiz.import', { quizId: imported.id, title: imported.title });
+    res.json(imported);
   } catch (e) {
     res.status(400).json({ error: 'Kon het bestand niet lezen: ' + e.message });
   }
@@ -251,6 +280,7 @@ app.post('/api/media', requireAuth, upload.single('file'), (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Geen bestand' });
   const mt = req.file.mimetype || '';
   const type = mt.startsWith('image/') ? 'image' : mt.startsWith('audio/') ? 'audio' : mt.startsWith('video/') ? 'video' : 'file';
+  log(req.user, 'media.upload', { file: req.file.originalname, size: req.file.size, type });
   res.json({ url: `/media/${req.file.filename}`, type, name: req.file.originalname });
 });
 app.use('/media', express.static(MEDIA_DIR, { maxAge: '1h' }));
@@ -299,6 +329,7 @@ io.on('connection', (socket) => {
     if (r.error) return ack?.({ error: r.error });
     socket.data.code = g.code;
     socket.data.pid = r.player.id;
+    log(null, 'player.join', { code: g.code, title: g.game.quiz.title, player: r.player.name, ip: socket.handshake.headers['x-forwarded-for']?.split(',')[0].trim() || socket.handshake.address });
     g.setConnected(r.player.id, true);
     ack?.({ token: r.player.token, pid: r.player.id, code: g.code });
     socket.emit('state', g.playerView(r.player.id));
@@ -345,21 +376,22 @@ io.on('connection', (socket) => {
         const quiz = getQuiz(cmd.quizId);
         if (!canAccess(user, quiz)) return ack?.({ error: 'Quiz niet gevonden' });
         const g = hub.create(quiz, cmd.mode || quiz.settings?.defaultMode, user);
+        log(user, 'game.start', { code: g.code, title: quiz.title, quizId: quiz.id });
         return ack?.({ ok: true, code: watch(user, g.code) });
       }
       const game = current();
       if (!game) return ack?.({ error: 'Dit spel bestaat niet meer' });
       if (!game.canControl(user)) return ack?.({ error: 'Je mag dit spel niet besturen' });
       switch (cmd.action) {
-        case 'end': game.end(); socket.emit('state', hub.idleState(socket)); break;
-        case 'restart': game.restart(); break;
+        case 'end': log(user, 'game.end', { code: game.code, title: game.game.quiz.title, players: Object.keys(game.game.players).length }); game.end(); socket.emit('state', hub.idleState(socket)); break;
+        case 'restart': log(user, 'game.restart', { code: game.code, title: game.game.quiz.title }); game.restart(); break;
         case 'next': game.next(); break;
         case 'lock': game.lock(); break;
         case 'reveal': game.reveal(); break;
         case 'addTime': game.addTime(Number(cmd.seconds) || 15); break;
         case 'goto': game.goto(cmd.phase, Number(cmd.r), Number(cmd.q)); break;
         case 'judge': game.judge(cmd.qid, cmd.pid, cmd.value); break;
-        case 'kick': game.kick(cmd.pid); break;
+        case 'kick': log(user, 'game.kick', { code: game.code, title: game.game.quiz.title, target: game.game.players[cmd.pid]?.name }); game.kick(cmd.pid); break;
         case 'rename': game.rename(cmd.pid, cmd.name); break;
         case 'mode': game.setMode(cmd.mode); break;
         case 'media':

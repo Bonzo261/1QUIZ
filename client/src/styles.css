@@ -681,3 +681,17 @@ textarea.input { resize: vertical; }
 .share-list { display: grid; gap: 6px; margin: 14px 0; max-height: 50vh; overflow: auto; }
 .share-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); flex-wrap: wrap; }
 .seg-sm button { padding: 6px 10px; font-size: 13px; }
+
+/* ============ Logboek ============ */
+.log-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 4px 0 14px; }
+.log-search { min-width: 200px; flex: 1; max-width: 320px; }
+.log-card { padding: 4px 0; overflow-x: auto; }
+.log-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.log-table th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.log-table td { padding: 8px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.log-table tr:last-child td { border-bottom: 0; }
+.log-table .nowrap { white-space: nowrap; }
+.log-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; background: var(--muted); vertical-align: 1px; }
+.log-account .log-dot { background: #4f86e8; } .log-quiz .log-dot { background: #8BBF77; } .log-game .log-dot { background: #f59e0b; } .log-users .log-dot { background: #a855f7; }
+.log-warn td { background: rgba(239, 68, 68, .08); } .log-warn .log-dot { background: #ef4444; }
+.log-ip { font-family: ui-monospace, monospace; font-size: 12px; opacity: .7; }
