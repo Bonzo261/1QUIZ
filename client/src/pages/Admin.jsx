@@ -98,6 +98,7 @@ function QuizList({ user }) {
                     : isAdmin && <p className="owner-line"><Icon name="users" size={13} /> {q.mine ? 'Jij' : q.ownerName}</p>}
                   {q.access === 'owner' && q.shares?.length > 0 && <p className="share-line">Gedeeld met {q.shares.map((x) => x.name).join(', ')}</p>}
                   <p className="muted small">{q.roundCount} {q.roundCount === 1 ? 'ronde' : 'rondes'} · {q.questionCount} vragen · {t.label}</p>
+                  {q.youtube > 0 && <p className={`yt-line ${q.youtubeOffline === q.youtube ? 'ok' : ''}`}>{q.youtubeOffline === q.youtube ? `✓ Werkt zonder internet (${q.youtube} YouTube)` : `${q.youtube - q.youtubeOffline} van ${q.youtube} YouTube-fragmenten nog zonder reservebestand`}</p>}
                   <div className="row">
                     {canEdit
                       ? <button className="btn btn-sm btn-primary" onClick={open}><Icon name="edit" size={15} /> Bewerken</button>
