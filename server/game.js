@@ -5,7 +5,8 @@ import crypto from 'node:crypto';
 import { DATA_DIR, newId } from './store.js';
 import { getUser } from './auth.js';
 import { logActivity } from './activity.js';
-import { questionResults, standings, parseNumber } from './scoring.js';
+import { questionResults, standings, parseNumber, pinDistance } from './scoring.js';
+import { recordResult } from './results.js';
 
 const GAMES_FILE = path.join(DATA_DIR, 'games.json');
 const OLD_GAME_FILE = path.join(DATA_DIR, 'game.json');
@@ -13,6 +14,18 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 // Fasen: lobby → roundIntro → question → locked → reveal → … → roundEnd → … → final
 // Alle lopende spellen
+// Vaste husseling op basis van een tekst (zodat iedereen dezelfde volgorde ziet)
+function shuffled(arr, seed) {
+  let h = 2166136261;
+  for (const c of String(seed)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  const rnd = () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 1e6) / 1e6; };
+  const out = [...arr];
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+  // Nooit precies de goede volgorde laten zien
+  if (out.length > 1 && out.every((x, i) => x === arr[i])) out.push(out.shift());
+  return out;
+}
+
 export class GameHub {
   constructor(io) {
     this.io = io;
@@ -169,6 +182,7 @@ export class Game {
     clearTimeout(this.timer);
     Object.assign(g, { phase: 'lobby', r: 0, q: 0, openedAt: null, endsAt: null, answers: {}, timings: {}, revealed: {} });
     for (const p of Object.values(g.players)) p.jokerRound = null;
+    g.runs = (g.runs || 0) + 1; // nieuwe uitslag bij opnieuw spelen
     this.update();
   }
 
@@ -304,6 +318,16 @@ export class Game {
     if (q.type === 'multiple') { v = Number(value); if (!(v >= 0 && v < (q.options || []).length)) return false; }
     else if (q.type === 'truefalse') { if (typeof value !== 'boolean') return false; }
     else if (q.type === 'estimate') { if (parseNumber(value) == null) return false; v = String(value).slice(0, 30); }
+    else if (q.type === 'order') {
+      const items = q.items || [];
+      if (!Array.isArray(value) || value.length !== items.length || !value.every((x) => items.includes(x)) || new Set(value).size !== items.length) return false;
+      v = value.map(String);
+    }
+    else if (q.type === 'pin') {
+      const x = Number(value?.x), y = Number(value?.y);
+      if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) return false;
+      v = { x: Math.round(x * 1e4) / 1e4, y: Math.round(y * 1e4) / 1e4 };
+    }
     else v = String(value ?? '').trim().slice(0, 200);
     if (v === '') return false;
     g.answers[q.id] ||= {};
@@ -349,6 +373,9 @@ export class Game {
     const out = {
       id: q.id, type: q.type, text: q.text, media: q.media || null,
       options: q.type === 'multiple' ? q.options : undefined,
+      // Volgorde: items in een vaste, door elkaar gehusselde volgorde (zelfde voor iedereen)
+      items: q.type === 'order' ? shuffled(q.items || [], q.id) : undefined,
+      aspect: q.type === 'pin' ? Number(q.aspect) || 1 : undefined,
       points: Number(q.points ?? this.game.quiz.settings.defaultPoints ?? 1),
       time: this.qTime(q), unit: q.unit || '',
     };
@@ -357,6 +384,8 @@ export class Game {
       out.accepted = q.accepted;
       out.explanation = q.explanation || '';
       out.answerMedia = q.answerMedia || null;
+      if (q.type === 'order') { out.correctItems = q.items || []; out.partial = q.partial !== false; }
+      if (q.type === 'pin') { out.target = q.target || null; out.radius = Number(q.radius) || 0.08; }
     }
     return out;
   }
@@ -410,6 +439,15 @@ export class Game {
             .sort((a, b) => Math.abs(parseNumber(a.value) - parseNumber(q.correct)) - Math.abs(parseNumber(b.value) - parseNumber(q.correct)))
             .slice(0, 8);
         }
+        if (q.type === 'pin') {
+          v.pins = Object.entries(g.answers[q.id] || {})
+            .map(([pid, a]) => ({ name: g.players[pid]?.name, x: a.value.x, y: a.value.y, correct: !!res[pid]?.correct, d: pinDistance(q, a.value) }))
+            .filter((e) => e.name).sort((a, b) => a.d - b.d);
+        }
+        if (q.type === 'order') {
+          v.orderScores = Object.entries(res).map(([pid, r]) => ({ name: g.players[pid]?.name, points: r.points, correct: r.correct }))
+            .filter((e) => e.name).sort((a, b) => b.points - a.points).slice(0, 12);
+        }
       }
     }
     if (['roundEnd', 'final', 'reveal', 'roundIntro'].includes(g.phase)) v.standings = standings(g);
@@ -428,7 +466,7 @@ export class Game {
     const q = this.question;
     if (['question', 'locked', 'reveal'].includes(g.phase) && q) {
       const pq = this.publicQuestion(q, g.phase === 'reveal');
-      if (pq.media?.type === 'image' && !g.quiz.settings.imagesOnPhones) pq.media = { type: 'image', hidden: true };
+      if (pq.media?.type === 'image' && !g.quiz.settings.imagesOnPhones && q.type !== 'pin') pq.media = { type: 'image', hidden: true };
       v.question = pq;
       const a = g.answers[q.id]?.[pid];
       v.myAnswer = a ? a.value : null;
@@ -483,6 +521,12 @@ export class Game {
   update() {
     if (!this.game) return;
     this.game.lastActivity = Date.now();
+    if (this.game.phase === 'final' && Object.keys(this.game.players).length) {
+      try {
+        recordResult({ key: `${this.game.id}:${this.game.runs || 0}`, quiz: this.game.quiz, mode: this.game.mode,
+          standings: standings(this.game), host: getUser(this.game.ownerId)?.name });
+      } catch (e) { console.warn('Uitslag opslaan mislukt:', e.message); }
+    }
     this.persist();
     let hv = null, sv = null;
     for (const s of this.io.sockets.sockets.values()) {

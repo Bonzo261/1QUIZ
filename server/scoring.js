@@ -64,9 +64,33 @@ export function autoCorrect(question, value, allAnswers) {
       }
       return Math.abs(mine - target) === best;
     }
+    case 'order':
+      return orderFraction(question, value) === 1;
+    case 'pin':
+      return pinHit(question, value);
     default:
       return false;
   }
+}
+
+// Volgorde: welk deel van de items staat op de goede plek
+export function orderFraction(question, value) {
+  const items = question.items || [];
+  if (!Array.isArray(value) || !items.length) return 0;
+  let ok = 0;
+  items.forEach((it, i) => { if (value[i] === it) ok++; });
+  return ok / items.length;
+}
+
+// Plek aanwijzen: afstand in breedte-eenheden van de afbeelding (aspect = breedte / hoogte)
+export function pinDistance(question, value) {
+  const t = question.target;
+  if (!t || !value || typeof value.x !== 'number') return Infinity;
+  const aspect = Number(question.aspect) || 1;
+  return Math.hypot(value.x - t.x, (value.y - t.y) / aspect);
+}
+export function pinHit(question, value) {
+  return pinDistance(question, value) <= (Number(question.radius) || 0.08);
 }
 
 // Resultaat per speler voor één vraag
@@ -81,6 +105,11 @@ export function questionResults(game, question, roundIndex) {
     const auto = autoCorrect(question, a.value, answers);
     const correct = a.override === true ? true : a.override === false ? false : auto;
     let points = 0;
+    // Volgorde met deelpunten: punten naar rato van de goed geplaatste items
+    if (!correct && a.override == null && question.type === 'order' && question.partial !== false) {
+      points = Math.round(base * orderFraction(question, a.value) * 10) / 10;
+      if (game.players[pid]?.jokerRound === roundIndex) points *= 2;
+    }
     if (correct) {
       points = base;
       if (speed && timing?.endsAt && timing?.openedAt) {

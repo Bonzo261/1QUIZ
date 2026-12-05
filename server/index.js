@@ -10,13 +10,14 @@ import multer from 'multer';
 import QRCode from 'qrcode';
 import AdmZip from 'adm-zip';
 import {
-  MEDIA_DIR, newId, loadConfig, defaultQuiz, listQuizzes, getQuiz, saveQuiz,
+  MEDIA_DIR, QUIZ_DIR, DATA_DIR, newId, loadConfig, defaultQuiz, listQuizzes, getQuiz, saveQuiz,
   deleteQuiz, mediaRefs, cloneQuiz, assignOwnerless, transferQuizzes,
 } from './store.js';
 import * as auth from './auth.js';
 import { GameHub } from './game.js';
 import { seedDemo, seedTestQuiz } from './seed.js';
 import { logActivity as log, readActivity } from './activity.js';
+import * as results from './results.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.join(__dirname, '..', 'dist');
@@ -126,6 +127,75 @@ app.delete('/api/users/:id', requireAdmin, (req, res) => {
 // ---------- activiteitenlog (beheerder) ----------
 app.get('/api/activity', requireAdmin, (req, res) => {
   res.json(readActivity({ limit: Math.min(2000, Number(req.query.limit) || 500), before: Number(req.query.before) || Infinity }));
+});
+
+// ---------- uitslagen en hall of fame ----------
+app.get('/api/results', requireAuth, (req, res) => res.json(results.getResults()));
+app.put('/api/results/edition', requireAdmin, (req, res) => {
+  const ed = results.setEdition(req.body?.edition);
+  log(req.user, 'results.edition', { title: ed });
+  res.json({ edition: ed });
+});
+app.put('/api/results/:id', requireAdmin, (req, res) => {
+  try { res.json(results.updateResult(req.params.id, req.body || {})); } catch (e) { res.status(404).json({ error: e.message }); }
+});
+app.delete('/api/results/:id', requireAdmin, (req, res) => {
+  const r = results.getResults().results.find((x) => x.id === req.params.id);
+  results.deleteResult(req.params.id);
+  if (r) log(req.user, 'results.delete', { title: r.quizTitle });
+  res.json({ ok: true });
+});
+// Publiek, voor het beamerscherm /fame: alleen namen en punten
+app.get('/api/fame', (req, res) => {
+  const db = results.getResults();
+  res.json({ edition: db.edition, results: db.results.filter((r) => !r.hidden).map(({ key, host, ...r }) => r) });
+});
+
+// ---------- back-up (beheerder) ----------
+const BACKUP_SKIP = new Set(['sessions.json', 'games.json', 'game.json']);
+app.get('/api/backup', requireAdmin, (req, res) => {
+  const zip = new AdmZip();
+  const walk = (dir, rel = '') => {
+    for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, f.name), r = rel ? `${rel}/${f.name}` : f.name;
+      if (f.isDirectory()) walk(p, r);
+      else if (!BACKUP_SKIP.has(r) && !f.name.endsWith('.tmp')) zip.addLocalFile(p, rel);
+    }
+  };
+  walk(DATA_DIR);
+  zip.addFile('1quiz-backup.json', Buffer.from(JSON.stringify({ app: '1QUIZ', at: Date.now(), quizzes: listQuizzes().length })));
+  log(req.user, 'backup.download', { quizzes: listQuizzes().length });
+  const d = new Date().toISOString().slice(0, 10);
+  res.set('Content-Disposition', `attachment; filename="1quiz-backup-${d}.zip"`);
+  res.type('application/zip').send(zip.toBuffer());
+});
+
+// Terugzetten: voegt toe wat ontbreekt, overschrijft nooit bestaande quizzen of gebruikers
+app.post('/api/restore', requireAdmin, multer({ storage: multer.memoryStorage(), limits: { fileSize: 4 * 1024 ** 3 } }).single('file'), (req, res) => {
+  try {
+    const zip = new AdmZip(req.file?.buffer);
+    if (!zip.getEntry('1quiz-backup.json')) throw new Error('Dit is geen 1QUIZ-back-up.');
+    const out = { quizzes: 0, skipped: 0, media: 0, users: 0, results: 0 };
+    const usersEntry = zip.getEntry('users.json');
+    if (usersEntry && req.query.users === '1') out.users = auth.importUsers(JSON.parse(usersEntry.getData().toString('utf8')));
+    for (const e of zip.getEntries()) {
+      if (e.isDirectory) continue;
+      let m = e.entryName.match(/^media\/([\w.-]+)$/);
+      if (m) { const p = path.join(MEDIA_DIR, m[1]); if (!fs.existsSync(p)) { fs.writeFileSync(p, e.getData()); out.media++; } continue; }
+      m = e.entryName.match(/^quizzes\/([\w-]+)\.json$/);
+      if (m) {
+        if (getQuiz(m[1])) { out.skipped++; continue; }
+        const q = JSON.parse(e.getData().toString('utf8'));
+        if (!q.ownerId || !auth.getUser(q.ownerId)) q.ownerId = req.user.id;
+        q.shares = (q.shares || []).filter((s) => auth.getUser(s.userId));
+        saveQuiz(q); out.quizzes++;
+      }
+    }
+    const resEntry = zip.getEntry('results.json');
+    if (resEntry) out.results = results.mergeResults(JSON.parse(resEntry.getData().toString('utf8')).results || []);
+    log(req.user, 'backup.restore', out);
+    res.json(out);
+  } catch (e) { res.status(400).json({ error: 'Terugzetten mislukt: ' + e.message }); }
 });
 
 // ---------- publieke info ----------

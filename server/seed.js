@@ -55,18 +55,22 @@ export function seedDemo() {
 export function seedTestQuiz() {
   let seeded = [];
   try { seeded = JSON.parse(fs.readFileSync(SEEDED_FILE, 'utf8')); } catch {}
-  if (seeded.includes('testquiz-1')) return;
-  try {
-    const quiz = JSON.parse(fs.readFileSync(path.join(DEMO_DIR, 'testquiz.json'), 'utf8'));
-    if (!fs.existsSync(path.join(QUIZ_DIR, `${quiz.id}.json`))) {
-      for (const f of fs.readdirSync(path.join(DEMO_DIR, 'media'))) {
-        const dest = path.join(MEDIA_DIR, f);
-        if (!fs.existsSync(dest)) fs.copyFileSync(path.join(DEMO_DIR, 'media', f), dest);
+  // Elke testquiz één keer; nieuwe testquizzen in latere versies komen er vanzelf bij
+  for (const [key, file] of [['testquiz-1', 'testquiz.json'], ['testquiz-2', 'testquiz-typen.json']]) {
+    if (seeded.includes(key)) continue;
+    try {
+      const quiz = JSON.parse(fs.readFileSync(path.join(DEMO_DIR, file), 'utf8'));
+      if (!fs.existsSync(path.join(QUIZ_DIR, `${quiz.id}.json`))) {
+        for (const f of fs.readdirSync(path.join(DEMO_DIR, 'media'))) {
+          const dest = path.join(MEDIA_DIR, f);
+          if (!fs.existsSync(dest)) fs.copyFileSync(path.join(DEMO_DIR, 'media', f), dest);
+        }
+        saveQuiz({ ...quiz, createdAt: Date.now() });
       }
-      saveQuiz({ ...quiz, createdAt: Date.now() });
+      seeded.push(key);
+      fs.writeFileSync(SEEDED_FILE, JSON.stringify(seeded));
+    } catch (e) {
+      console.warn('Testquiz kon niet worden toegevoegd:', e.message);
     }
-    fs.writeFileSync(SEEDED_FILE, JSON.stringify([...seeded, 'testquiz-1']));
-  } catch (e) {
-    console.warn('Testquiz kon niet worden toegevoegd:', e.message);
   }
 }

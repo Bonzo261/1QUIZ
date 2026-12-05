@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useGameState, getSocket } from '../api.js';
 import { Logo, Themed, Countdown, Media, Standings, AnimatedStandings, CountUp, animationsOn, correctText, fmt, TYPE_LABELS } from '../components/common.jsx';
 import { OPTION_COLORS, LETTERS } from '../theme.js';
+import { sfx, unlockSound } from '../sound.js';
 
 // Beamerscherm: groot, leesbaar, met media en standen.
 const pathCode = () => (location.pathname.split('/')[2] || '').toUpperCase();
@@ -27,7 +28,9 @@ export default function Screen() {
     if (state?.active && state.code && pathCode() !== state.code) history.replaceState({}, '', `/screen/${state.code}`);
   }, [state]);
 
-  const goFull = () => { setArmed(true); document.documentElement.requestFullscreen?.().catch(() => {}); };
+  const goFull = () => { unlockSound(); setArmed(true); document.documentElement.requestFullscreen?.().catch(() => {}); };
+
+  useSounds(state, now, armed);
 
   if (!state) return null;
   const theme = state.active ? state.quiz.theme : { preset: '1quiz' };
@@ -73,6 +76,39 @@ function Idle({ games }) {
       <p className="sc-sub">Wachten tot de quizmaster een quiz start…</p>
     </div>
   );
+}
+
+// Geluidseffecten bij de stappen van de quiz (uit te zetten per quiz)
+function useSounds(state, now, armed) {
+  const on = armed && state?.active && state.quiz?.settings?.sounds !== false;
+  const phase = state?.phase;
+  const key = state?.active ? `${phase}-${state.r}-${state.q}` : '';
+  const prev = useRef({ key: '', players: 0 });
+  useEffect(() => {
+    if (!on) { prev.current.key = key; return; }
+    if (prev.current.key === key) return;
+    prev.current.key = key;
+    if (phase === 'roundIntro') sfx.roundIntro();
+    else if (phase === 'question') sfx.question();
+    else if (phase === 'locked') sfx.timeUp();
+    else if (phase === 'reveal') sfx.reveal();
+    else if (phase === 'roundEnd') sfx.standings();
+    else if (phase === 'final') {
+      const anim = animationsOn(state.quiz);
+      if (!anim) return sfx.fanfare();
+      const t = [setTimeout(sfx.podium, PODIUM_DELAY[3]), setTimeout(sfx.podium, PODIUM_DELAY[2]), setTimeout(() => sfx.drumroll((PODIUM_DELAY[1] - PODIUM_DELAY[2]) / 1000 - 0.2), PODIUM_DELAY[2] + 200), setTimeout(sfx.fanfare, PODIUM_DELAY[1])];
+      return () => t.forEach(clearTimeout);
+    }
+  }, [key, on]);
+  // Nieuwe speler in de lobby
+  const count = state?.playerCount || 0;
+  useEffect(() => {
+    if (on && phase === 'lobby' && count > prev.current.players) sfx.join();
+    prev.current.players = count;
+  }, [count]);
+  // Tikken in de laatste vijf seconden
+  const left = phase === 'question' && state?.endsAt ? Math.ceil((state.endsAt - now) / 1000) : null;
+  useEffect(() => { if (on && left != null && left >= 1 && left <= 5) sfx.tick(left === 1); }, [left]);
 }
 
 function Stage({ state, now, mediaRef, armed }) {
@@ -187,7 +223,7 @@ function QuestionStage({ state, now, mediaRef, armed }) {
 
       {hasMedia && (
         <div className="sc-media">
-          <Media key={q.id + (useAnswerMedia ? '-a' : '')} ref={mediaRef} media={useAnswerMedia ? q.answerMedia : q.media} autoPlay={armed && (!reveal || useAnswerMedia)} controls={false} reveal={reveal} />
+          {q.type === 'pin' && reveal ? <PinReveal q={q} pins={state.pins || []} /> : <Media key={q.id + (useAnswerMedia ? '-a' : '')} ref={mediaRef} media={useAnswerMedia ? q.answerMedia : q.media} autoPlay={armed && (!reveal || useAnswerMedia)} controls={false} reveal={reveal} />}
         </div>
       )}
 
@@ -216,6 +252,18 @@ function QuestionStage({ state, now, mediaRef, armed }) {
             ))}
           </div>
         )}
+        {q.type === 'order' && (
+          <ol className={`sc-order ${reveal ? 'revealed' : ''}`}>
+            {(reveal ? q.correctItems : q.items).map((it, i) => (
+              <li key={it} style={{ '--i': i }}><b>{reveal ? i + 1 : '•'}</b><span>{it}</span></li>
+            ))}
+          </ol>
+        )}
+        {reveal && q.type === 'order' && state.orderScores?.length > 0 && (
+          <div className="estimates">
+            {state.orderScores.map((e, i) => <span key={i} className={`chip ${e.correct ? 'win' : ''}`}>{e.name}: +{fmt(e.points)}</span>)}
+          </div>
+        )}
         {reveal && (q.type === 'open' || q.type === 'estimate') && (
           <div className="sc-reveal-open">
             <div className="eyebrow">Het juiste antwoord</div>
@@ -240,6 +288,21 @@ function QuestionStage({ state, now, mediaRef, armed }) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+// Aanwijsvraag: de goede plek en waar iedereen tikte
+function PinReveal({ q, pins }) {
+  return (
+    <div className="pin-stage sc-pin">
+      <img src={q.media?.url} alt="" />
+      {q.target && <span className="pin-zone reveal" style={{ left: `${q.target.x * 100}%`, top: `${q.target.y * 100}%`, width: `${(q.radius || 0.08) * 200}%` }} />}
+      {pins.map((p, i) => (
+        <span key={i} className={`pin ${p.correct ? 'good' : 'bad'}`} style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, animationDelay: `${300 + i * 80}ms` }}>
+          {i < 12 && <em>{p.name}</em>}
+        </span>
+      ))}
     </div>
   );
 }

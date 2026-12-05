@@ -129,3 +129,15 @@ export function userFromToken(token) {
   if (!s || s.expires < Date.now()) return null;
   return getUser(s.uid) || null;
 }
+
+// Gebruikers uit een back-up toevoegen (bestaande gebruikersnamen blijven ongemoeid)
+export function importUsers(list) {
+  let n = 0;
+  for (const u of Array.isArray(list) ? list : []) {
+    if (!u?.id || !u.username || !u.passHash || users.some((x) => x.id === u.id || normName(x.username) === normName(u.username))) continue;
+    users.push({ id: u.id, username: u.username, name: u.name || u.username, role: u.role === 'admin' ? 'admin' : 'quizmaster', salt: u.salt, passHash: u.passHash, createdAt: u.createdAt || Date.now() });
+    n++;
+  }
+  if (n) saveUsers();
+  return n;
+}

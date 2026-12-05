@@ -188,6 +188,8 @@ export function correctText(q) {
   if (q.type === 'truefalse') return q.correct ? 'Waar' : 'Niet waar';
   if (q.type === 'open') return (q.accepted || [])[0] || '';
   if (q.type === 'estimate') return `${Number(q.correct).toLocaleString('nl-NL')}${q.unit ? ' ' + q.unit : ''}`;
+  if (q.type === 'order') return (q.correctItems || q.items || []).map((x, i) => `${i + 1}. ${x}`).join('  ');
+  if (q.type === 'pin') return 'De plek op de afbeelding';
   return '';
 }
 
@@ -195,11 +197,13 @@ export function answerText(q, v) {
   if (v == null) return '—';
   if (q?.type === 'multiple') return `${LETTERS[v]}. ${q.options?.[v] ?? ''}`;
   if (q?.type === 'truefalse') return v ? 'Waar' : 'Niet waar';
+  if (q?.type === 'order' && Array.isArray(v)) return v.map((x, i) => `${i + 1}. ${x}`).join('  ');
+  if (q?.type === 'pin' && v && typeof v === 'object') return `📍 ${Math.round(v.x * 100)}% , ${Math.round(v.y * 100)}%`;
   if (q?.type === 'estimate') { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n.toLocaleString('nl-NL') : v; }
   return String(v);
 }
 
-export const TYPE_LABELS = { multiple: 'Meerkeuze', truefalse: 'Waar / niet waar', open: 'Open vraag', estimate: 'Schatvraag' };
+export const TYPE_LABELS = { multiple: 'Meerkeuze', truefalse: 'Waar / niet waar', open: 'Open vraag', estimate: 'Schatvraag', order: 'Volgorde', pin: 'Aanwijzen' };
 
 export function Standings({ list = [], highlight, limit = 50, showRound = false }) {
   const max = Math.max(1, ...list.map((p) => p.score));

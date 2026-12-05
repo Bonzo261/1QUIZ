@@ -27,6 +27,10 @@ const ACTIONS = {
   'game.kick': ['Speler verwijderd', 'game'],
   'game.cleanup': ['Live quiz automatisch opgeruimd', 'game'],
   'player.join': ['Speler doet mee', 'game'],
+  'results.edition': ['Editie ingesteld', 'quiz'],
+  'results.delete': ['Uitslag verwijderd', 'quiz'],
+  'backup.download': ['Back-up gedownload', 'users'],
+  'backup.restore': ['Back-up teruggezet', 'users'],
 };
 const CATS = [['all', 'Alles'], ['account', 'Inloggen'], ['quiz', 'Quizzen'], ['game', 'Live quizzen'], ['users', 'Gebruikers']];
 
@@ -45,6 +49,8 @@ function detail(e) {
   if (e.players != null) parts.push(`${e.players} ${e.players === 1 ? 'speler' : 'spelers'}`);
   if (e.shares) parts.push(e.shares.length ? `met ${e.shares.join(', ')}` : 'met niemand meer');
   if (e.file) parts.push(`${e.file} (${kb(e.size || 0)})`);
+  if (e.action === 'backup.restore') parts.push(`${e.quizzes} quizzen, ${e.media} media, ${e.results} uitslagen`);
+  else if (e.quizzes != null) parts.push(`${e.quizzes} quizzen`);
   if (e.action === 'login.failed' && e.username) parts.push(`als "${e.username}"`);
   return parts.join(' · ');
 }
