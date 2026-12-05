@@ -210,7 +210,7 @@ function lanAddresses() {
 }
 
 app.get('/api/info', (req, res) => {
-  res.json({ publicUrl: process.env.PUBLIC_URL || null, lan: lanAddresses(), active: hub.games.size > 0 });
+  res.json({ publicUrl: process.env.PUBLIC_URL || null, castAppId: (process.env.CAST_APP_ID || '').trim() || null, lan: lanAddresses(), active: hub.games.size > 0 });
 });
 
 app.get('/api/qr', async (req, res) => {

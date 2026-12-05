@@ -1,14 +1,39 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getSocket } from '../api.js';
 import { api, useGameState, emit, getKey } from '../api.js';
 import { Logo, Login, useAdminLogin, Countdown, answerText, correctText, fmt, TYPE_LABELS, Icon, OptionBadge } from '../components/common.jsx';
 import { navigate } from '../App.jsx';
+import { initSender, watchCastSession } from '../cast.js';
 import { resolveTheme } from '../theme.js';
 
 const cmd = (action, extra = {}) => emit('host:cmd', { action, ...extra });
 const pathCode = () => (location.pathname.split('/')[2] || '').toUpperCase();
 const setPath = (code) => history.replaceState({}, '', code ? `/host/${code}` : '/host');
 async function watch(code) { const r = await emit('host:watch', { code }); setPath(r.code); }
+
+// Castknop: verschijnt alleen in Chrome en als CAST_APP_ID is ingesteld
+function CastButton({ code }) {
+  const [ready, setReady] = useState(false);
+  const [casting, setCasting] = useState(false);
+  const codeRef = useRef(code); codeRef.current = code;
+  const watcher = useRef(null);
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/info').then((r) => r.json()).then((info) => initSender(info.castAppId)).then((ok) => {
+      if (!alive || !ok) return;
+      setReady(true);
+      watcher.current = watchCastSession(() => codeRef.current, (st) => setCasting(st === 'SESSION_STARTED' || st === 'SESSION_RESUMED'));
+    }).catch(() => {});
+    return () => { alive = false; watcher.current?.stop?.(); };
+  }, []);
+  useEffect(() => { watcher.current?.send?.(); }, [code]);
+  if (!ready) return null;
+  return (
+    <span className={`cast-btn btn btn-ghost ${casting ? 'on' : ''}`} title="Beamerscherm naar Chromecast sturen">
+      <google-cast-launcher />{casting ? 'Wordt gecast' : 'Casten'}
+    </span>
+  );
+}
 
 export default function Host() {
   const [ok, onLogin, user] = useAdminLogin();
@@ -52,6 +77,7 @@ function HostPanel({ user }) {
         <nav className="admin-nav">
           {state?.active && <button className="btn btn-ghost" onClick={() => watch('')}><Icon name="back" /> Overzicht</button>}
           <a className="btn btn-ghost" href={state?.code ? `/screen/${state.code}` : '/screen'} target="_blank" rel="noreferrer"><Icon name="screen" /> Beamerscherm openen</a>
+          {state?.active && state.code && <CastButton code={state.code} />}
           <button className="btn btn-ghost" onClick={() => navigate('/admin')}>Quizzen beheren</button>
         </nav>
         <span className={`conn ${connected ? 'on' : ''}`}>{connected ? 'Verbonden' : 'Offline'}</span>
