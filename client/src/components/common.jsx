@@ -187,7 +187,7 @@ export function correctText(q) {
   if (q.type === 'multiple') return `${LETTERS[q.correct]}. ${q.options?.[q.correct] ?? ''}`;
   if (q.type === 'truefalse') return q.correct ? 'Waar' : 'Niet waar';
   if (q.type === 'open') return (q.accepted || [])[0] || '';
-  if (q.type === 'estimate') return `${Number(q.correct).toLocaleString('nl-NL')}${q.unit ? ' ' + q.unit : ''}`;
+  if (q.type === 'estimate') return `${fmtEstimate(q.correct)}${q.unit ? ' ' + q.unit : ''}`;
   if (q.type === 'order') return (q.correctItems || q.items || []).map((x, i) => `${i + 1}. ${x}`).join('  ');
   if (q.type === 'pin') return 'De plek op de afbeelding';
   return '';
@@ -199,7 +199,7 @@ export function answerText(q, v) {
   if (q?.type === 'truefalse') return v ? 'Waar' : 'Niet waar';
   if (q?.type === 'order' && Array.isArray(v)) return v.map((x, i) => `${i + 1}. ${x}`).join('  ');
   if (q?.type === 'pin' && v && typeof v === 'object') return `📍 ${Math.round(v.x * 100)}% , ${Math.round(v.y * 100)}%`;
-  if (q?.type === 'estimate') { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n.toLocaleString('nl-NL') : v; }
+  if (q?.type === 'estimate') { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? fmtEstimate(n) : v; }
   return String(v);
 }
 
@@ -298,6 +298,8 @@ export function AnimatedStandings({ list = [], highlight, limit = 50, showRound 
   );
 }
 
+// Schattingen: geen duizendtalpunt onder 10.000, zodat jaartallen als 2001 er niet als 2.001 uitzien.
+export const fmtEstimate = (n) => Number(n).toLocaleString('nl-NL', { useGrouping: Math.abs(Number(n)) >= 10000, maximumFractionDigits: 10 });
 export const fmt = (n) => (Math.round((n || 0) * 10) / 10).toLocaleString('nl-NL');
 
 // Inloggen voor beheer en quizmaster
