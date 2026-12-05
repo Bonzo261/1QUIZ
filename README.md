@@ -71,8 +71,19 @@ Optionele instellingen (omgevingsvariabelen):
 | `QUIZ_PASSWORD` | Wachtwoord van de eerste beheerder (`admin`), alleen gebruikt bij de eerste start | `quizmaster` |
 | `PUBLIC_URL` | Vast adres voor de QR-code, bijv. `http://quiz.example.nl` | adres waarmee het beamerscherm geopend is |
 | `PORT` | Poort | `3000` |
+| `CAST_APP_ID` | App ID van je Cast-ontvanger; zet de castknop in het quizmaster-scherm aan | uit |
 
 > **Tip voor de QR-code:** open het beamerscherm via het netwerkadres van de server (bijv. `http://192.168.1.20:3000/screen`), niet via `localhost`. Dan klopt de QR-code automatisch voor iedereen.
+
+### Casten naar een Chromecast
+
+Met `CAST_APP_ID` verschijnt in Chrome op het quizmaster-scherm een knop **Casten**. Het beamerscherm draait dan op de Chromecast zelf, met geluid, en je laptop is vrij.
+
+1. Registreer in de [Google Cast SDK Developer Console](https://cast.google.com/publish) (eenmalig 5 dollar) een **Custom Receiver** met als URL `https://<jouw-domein>/cast`.
+2. Voeg onder *Devices* je Chromecast toe (serienummer). Ongepubliceerde apps werken alleen op geregistreerde apparaten.
+3. Zet het App ID als `CAST_APP_ID` in je container en herstart.
+
+Zonder Chromecast kun je ook in Chrome het tabblad casten, of op Apple-apparaten AirPlay gebruiken.
 
 ## Starten zonder Docker
 

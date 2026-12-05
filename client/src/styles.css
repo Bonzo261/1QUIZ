@@ -767,3 +767,9 @@ textarea.input { resize: vertical; }
 .fame-recent-item { display: grid; gap: .2em; padding: .9em 1.1em; border-radius: .8em; background: var(--surface); border: 1px solid var(--border); font-size: 1.2em; animation: rise .6s both; }
 @media (max-width: 1000px) { .results-grid, .fame-screen .fame-body { grid-template-columns: 1fr; } }
 label.btn.disabled { opacity: .6; pointer-events: none; }
+
+/* ============ Casten ============ */
+.cast-btn { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; position: relative; }
+.cast-btn google-cast-launcher { width: 22px; height: 22px; display: inline-block; --connected-color: #8BBF77; --disconnected-color: currentColor; }
+.cast-btn google-cast-launcher::after { content: ''; position: absolute; inset: 0; }
+.cast-btn.on { color: #8BBF77; }

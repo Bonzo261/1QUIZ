@@ -3,14 +3,21 @@ import { useGameState, getSocket } from '../api.js';
 import { Logo, Themed, Countdown, Media, Standings, AnimatedStandings, CountUp, animationsOn, correctText, fmt, TYPE_LABELS } from '../components/common.jsx';
 import { OPTION_COLORS, LETTERS } from '../theme.js';
 import { sfx, unlockSound } from '../sound.js';
+import { startReceiver } from '../cast.js';
 
 // Beamerscherm: groot, leesbaar, met media en standen.
 const pathCode = () => (location.pathname.split('/')[2] || '').toUpperCase();
 const goScreen = (code) => { history.replaceState({}, '', code ? `/screen/${code}` : '/screen'); getSocket().emit('screen:hello', { code }); };
 
-export default function Screen() {
+export default function Screen({ cast = false }) {
   const { state, connected, now } = useGameState((s) => s.emit('screen:hello', { code: pathCode() }));
-  const [armed, setArmed] = useState(false);
+  // Op een Chromecast is er niemand om te klikken: meteen 'aan'
+  const [armed, setArmed] = useState(cast);
+  useEffect(() => {
+    if (!cast) return;
+    unlockSound();
+    startReceiver((code) => goScreen(code.toUpperCase())).catch((e) => console.warn('Cast-ontvanger:', e));
+  }, [cast]);
   const mediaRef = useRef(null);
 
   useEffect(() => {

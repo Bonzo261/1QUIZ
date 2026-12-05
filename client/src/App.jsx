@@ -23,6 +23,7 @@ export default function App() {
   }, []);
 
   if (path.startsWith('/screen')) return <Screen />;
+  if (path.startsWith('/cast')) return <Screen cast />;
   if (path.startsWith('/host')) return <Host />;
   const m = path.match(/^\/admin\/quiz\/([\w-]+)/);
   if (m) return <Editor id={m[1]} />;

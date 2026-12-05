@@ -11,5 +11,6 @@ services:
       QUIZ_PASSWORD: ${QUIZ_PASSWORD:-quizmaster}
       # Optioneel: vast adres voor de QR-code, bijv. http://quiz.mijndomein.nl
       PUBLIC_URL: ${PUBLIC_URL:-}
+      # - CAST_APP_ID=ABCD1234   # optioneel: castknop voor Chromecast
     volumes:
       - ./data:/data
